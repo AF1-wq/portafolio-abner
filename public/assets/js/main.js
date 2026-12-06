@@ -125,7 +125,12 @@ function syncPageStylesheet(namespace) {
   newLink.onload = cleanupOld;
   newLink.onerror = cleanupOld;
   setTimeout(cleanupOld, 350);
-  document.head.appendChild(newLink);
+  const polishLink = document.querySelector('head link[href*="assets/css/polish.css"]');
+  if (polishLink && polishLink.parentNode) {
+    polishLink.parentNode.insertBefore(newLink, polishLink);
+  } else {
+    document.head.appendChild(newLink);
+  }
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -867,7 +872,8 @@ function initMagneticButtons() {
   }; // END : If screen is bigger as 540 px do magnetic
 
   // Mouse Enter
-  $('.btn-click.magnetic').on('mouseenter', function() {
+  $('.btn-click.magnetic').off('mouseenter.magFill mouseleave.magFill').on('mouseenter.magFill', function() {
+    if($(this).closest('.work-filters').length) return;
     if($(this).find(".btn-fill").length) {
       gsap.to($(this).find(".btn-fill"), .6, {
         startAt: {y: "76%"},
@@ -885,7 +891,8 @@ function initMagneticButtons() {
   });
 
   // Mouse Leave
-  $('.btn-click.magnetic').on('mouseleave', function() {
+  $('.btn-click.magnetic').on('mouseleave.magFill', function() {
+    if($(this).closest('.work-filters').length) return;
     if($(this).find(".btn-fill").length) {
       gsap.to($(this).find(".btn-fill"), .6, {
         y: "-76%",
@@ -898,7 +905,8 @@ function initMagneticButtons() {
       gsap.to($(this).find(".btn-text-inner.change"), .3, {
         color: outColor,
         ease: Power3.easeOut,
-        delay: .3
+        delay: .25,
+        clearProps: "color"
       });
     }
     $(this.parentNode).removeClass('not-active');
@@ -968,17 +976,30 @@ function initStickyCursorWithDelay() {
     mouseY = e.clientY;
   });
 
-  $('.mouse-pos-list-image-wrap a').off('.stickyCursor')
-    .on('mouseenter.stickyCursor', function() {
+  $('.mouse-pos-list-image-wrap').off('mouseenter.stickyCursorWrap mouseleave.stickyCursorWrap', 'a')
+    .on('mouseenter.stickyCursorWrap', 'a', function(e) {
       // Precargar miniaturas diferidas del cursor flotante cuando el usuario interactúa en PC
       document.querySelectorAll('.mouse-pos-list-image .lazy[data-bg]').forEach((el) => {
         if (!el.style.backgroundImage) {
           el.style.backgroundImage = 'url("' + el.getAttribute('data-bg') + '")';
         }
       });
+      if (typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        if (cursorImageEl && !cursorImageEl.classList.contains('active')) {
+          posXImage = mouseX;
+          posYImage = mouseY;
+          posXBtn = mouseX;
+          posYBtn = mouseY;
+          posXSpan = mouseX;
+          posYSpan = mouseY;
+          gsap.set([cursorImageEl, cursorBtnEl, cursorSpanEl].filter(Boolean), { left: mouseX, top: mouseY });
+        }
+      }
       $('.mouse-pos-list-image, .mouse-pos-list-btn, .mouse-pos-list-span, .mouse-pos-list-span-big').addClass('active');
     })
-    .on('mouseleave.stickyCursor', function() {
+    .on('mouseleave.stickyCursorWrap', 'a', function() {
       $('.mouse-pos-list-image, .mouse-pos-list-btn, .mouse-pos-list-span, .mouse-pos-list-span-big').removeClass('active');
     });
 
@@ -998,15 +1019,16 @@ function initStickyCursorWithDelay() {
       $(".mouse-pos-list-btn, .mouse-pos-list-span").removeClass('pressed');
     });
 
-  $('.mouse-pos-list-image-wrap li.visible').off('mouseenter.stickyCursor').on('mouseenter.stickyCursor', function() {
+  $('.mouse-pos-list-image-wrap').off('mouseenter.stickyCursorItem', 'li.visible').on('mouseenter.stickyCursorItem', 'li.visible', function() {
     var $elements = $(".mouse-pos-list-image-wrap li.visible");
     var index = $elements.index($(this));
     var count = $(".mouse-pos-list-image li.visible").length;
-    if ($(".float-image-wrap").length && count > 0) {
+    if ($(".float-image-wrap").length && count > 0 && index >= 0) {
       gsap.to($(".float-image-wrap"), {
         y: (index * 100) / (count * -1) + "%",
-        duration: .6,
-        ease: Power2.easeInOut
+        duration: .45,
+        ease: Power2.easeOut,
+        overwrite: "auto"
       });
     }
     $(".mouse-pos-list-image.active .mouse-pos-list-image-bounce").addClass("active").delay(400).queue(function(next){
@@ -1027,136 +1049,97 @@ function initStickyCursorWithDelay() {
 * Visual Filter
 */
 function initVisualFilter() {
-    
-  // Visual Filter
-  $(document).ready(function(){
-
-    $('.toggle-row .btn').click(function(){
-      if ($(this).hasClass('active')) {
-          } else {
-      $('.work-tiles li, .work-items li').addClass('tile-fade-out');
-      scroll.stop();
-      setTimeout(function() {
-          $('.work-tiles li, .work-items li').removeClass('tile-fade-out');
-          $('.work-tiles li, .work-items li').addClass('tile-fade-in');
-          scroll.scrollTo( 'top', {'offset': 0, 'duration': 700, 'easing': [0.7, 0.00, 0.35, 1.00], 'disableLerp': true});
-      }, 300);
-      setTimeout(function() {
-          $('.work-tiles li, .work-items li').removeClass('tile-fade-in');
-          scroll.update();
-          ScrollTrigger.refresh();
-          scroll.start();
-      }, 700);
-      setTimeout(function() {
-         scroll.update();
-         console.log('scroll- updated');
-     }, 1000);
+  $('.toggle-row .btn').off('click.visualFilterBase').on('click.visualFilterBase', function() {
+    if ($(this).hasClass('active')) return;
+    $('.work-tiles li, .work-items li').addClass('tile-fade-out');
+    safeScrollCall('stop');
+    setTimeout(function() {
+      $('.work-tiles li, .work-items li').removeClass('tile-fade-out').addClass('tile-fade-in');
+      if (scroll && typeof scroll.scrollTo === 'function') {
+        scroll.scrollTo('top', { offset: 0, duration: 700, easing: [0.7, 0.00, 0.35, 1.00], disableLerp: true });
       }
-    });
-    $('.all-btn').click(function(){
-      if ($(this).hasClass('active')) {
-      } else {
-          $('.toggle-row .btn-normal').removeClass('active');
-          $('.toggle-row .btn-normal').addClass('not-active');
-          $(this).addClass('active');
-          $(this).removeClass('not-active');
-          // Cookies.set("filter", "all", { expires: 1 });
-          setTimeout(function() {
-            $('.mouse-pos-list-image li, .mouse-pos-list-image-wrap li, .work-tiles li').addClass('visible');
-          }, 300);
-      }
-    });
-    $('.design-btn').click(function(){
-      if ($(this).hasClass('active')) {
-      } else {
-          $('.toggle-row .btn-normal').removeClass('active');
-          $('.toggle-row .btn-normal').addClass('not-active');
-          $(this).addClass('active');
-          $(this).removeClass('not-active');
-          // Cookies.set("filter", "design", { expires: 1 });
-          setTimeout(function() {
-            $('.mouse-pos-list-image li, .mouse-pos-list-image-wrap li, .work-tiles li').removeClass('visible');
-            $('.mouse-pos-list-image li.design, .mouse-pos-list-image-wrap li.design, .work-tiles li.design').addClass('visible');
-          }, 300);
-      }
-    });
-    $('.development-btn').click(function(){
-      if ($(this).hasClass('active')) {
-      } else {
-          $('.toggle-row .btn-normal').removeClass('active');
-          $('.toggle-row .btn-normal').addClass('not-active');
-          $(this).addClass('active');
-          $(this).removeClass('not-active');
-          // Cookies.set("filter", "development", { expires: 1 });
-          setTimeout(function() {
-            $('.mouse-pos-list-image li, .mouse-pos-list-image-wrap li, .work-tiles li').removeClass('visible');
-            $('.mouse-pos-list-image li.development, .mouse-pos-list-image-wrap li.development, .work-tiles li.development').addClass('visible');
-          }, 300);
-      }
-    });
-    $('.open-source-btn').click(function(){
-      if ($(this).hasClass('active')) {
-      } else {
-          $('.toggle-row .btn-normal').removeClass('active');
-          $('.toggle-row .btn-normal').addClass('not-active');
-          $(this).addClass('active');
-          $(this).removeClass('not-active');
-          setTimeout(function() {
-            $('.mouse-pos-list-image li, .mouse-pos-list-image-wrap li, .work-tiles li').removeClass('visible');
-            $('.mouse-pos-list-image li.design, .mouse-pos-list-image-wrap li.design, .work-tiles li.design').addClass('visible');
-          }, 300);
-      }
-    });
-
-    $('.grid-row .btn').click(function(){
-      if ($(this).hasClass('active')) {
-          } else {
-      $('.grid-fade').addClass('grid-fade-out');
-      scroll.stop();
-      scroll.scrollTo( 'top', {'offset': 0, 'duration': 700, 'easing': [0.7, 0.00, 0.35, 1.00], 'disableLerp': true});
-      setTimeout(function() {
-        $('.grid-fade').removeClass('grid-fade-out');
-        $('.grid-fade').addClass('grid-fade-in');
-      }, 300);
-      setTimeout(function() {
-        $('.grid-fade').removeClass('grid-fade-in');
-        scroll.update();
-        ScrollTrigger.refresh();
-        scroll.start();
-      }, 700);
-      }
-    });
-    $('.grid-row .rows-btn').click(function(){
-      if ($(this).hasClass('active')) {
-      } else {
-          $('.grid-row .btn-normal').removeClass('active');
-          $('.grid-row .btn-normal').addClass('not-active');
-          Cookies.set("view", "rows", { expires: 14, sameSite: 'Lax', secure: window.location.protocol === 'https:' });
-          $(this).addClass('active');
-          $(this).removeClass('not-active');
-          setTimeout(function() {
-            $('.grid-columns-part').removeClass('visible');
-            $('.grid-rows-part').addClass('visible');
-          }, 300);
-      }
-    });
-    $('.grid-row .columns-btn').click(function(){
-      if ($(this).hasClass('active')) {
-      } else {
-          $('.grid-row .btn-normal').removeClass('active');
-          $('.grid-row .btn-normal').addClass('not-active');
-          Cookies.set("view", "columns", { expires: 14, sameSite: 'Lax', secure: window.location.protocol === 'https:' });
-          $(this).addClass('active');
-          $(this).removeClass('not-active');
-          setTimeout(function() {
-            $('.grid-rows-part').removeClass('visible');
-            $('.grid-columns-part').addClass('visible');
-          }, 300);
-      }
-    });
-
+    }, 300);
+    setTimeout(function() {
+      $('.work-tiles li, .work-items li').removeClass('tile-fade-in');
+      safeScrollCall('update');
+      ScrollTrigger.refresh();
+      safeScrollCall('start');
+    }, 700);
+    setTimeout(function() {
+      safeScrollCall('update');
+    }, 1000);
   });
 
+  function activateFilterButton($btn, filterSelector) {
+    if ($btn.hasClass('active')) return;
+    $('.toggle-row .btn-normal').removeClass('active').addClass('not-active');
+    $btn.addClass('active').removeClass('not-active');
+    setTimeout(function() {
+      var $allItems = $('.mouse-pos-list-image li, .mouse-pos-list-image-wrap li, .work-tiles li');
+      if (!filterSelector) {
+        $allItems.addClass('visible');
+      } else {
+        $allItems.removeClass('visible');
+        $('.mouse-pos-list-image li' + filterSelector + ', .mouse-pos-list-image-wrap li' + filterSelector + ', .work-tiles li' + filterSelector).addClass('visible');
+      }
+      if ($('.float-image-wrap').length) {
+        gsap.set($('.float-image-wrap'), { y: '0%' });
+      }
+    }, 300);
+  }
+
+  $('.all-btn').off('click.visualFilter').on('click.visualFilter', function() {
+    activateFilterButton($(this), '');
+  });
+  $('.design-btn').off('click.visualFilter').on('click.visualFilter', function() {
+    activateFilterButton($(this), '.design');
+  });
+  $('.development-btn').off('click.visualFilter').on('click.visualFilter', function() {
+    activateFilterButton($(this), '.development');
+  });
+  $('.open-source-btn').off('click.visualFilter').on('click.visualFilter', function() {
+    activateFilterButton($(this), '.open-source');
+  });
+
+  $('.grid-row .btn').off('click.visualGridBase').on('click.visualGridBase', function() {
+    if ($(this).hasClass('active')) return;
+    $('.grid-fade').addClass('grid-fade-out');
+    safeScrollCall('stop');
+    if (scroll && typeof scroll.scrollTo === 'function') {
+      scroll.scrollTo('top', { offset: 0, duration: 700, easing: [0.7, 0.00, 0.35, 1.00], disableLerp: true });
+    }
+    setTimeout(function() {
+      $('.grid-fade').removeClass('grid-fade-out').addClass('grid-fade-in');
+    }, 300);
+    setTimeout(function() {
+      $('.grid-fade').removeClass('grid-fade-in');
+      safeScrollCall('update');
+      ScrollTrigger.refresh();
+      safeScrollCall('start');
+    }, 700);
+  });
+
+  $('.grid-row .rows-btn').off('click.visualGrid').on('click.visualGrid', function() {
+    if ($(this).hasClass('active')) return;
+    $('.grid-row .btn-normal').removeClass('active').addClass('not-active');
+    Cookies.set('view', 'rows', { expires: 14, sameSite: 'Lax', secure: window.location.protocol === 'https:' });
+    $(this).addClass('active').removeClass('not-active');
+    setTimeout(function() {
+      $('.grid-columns-part').removeClass('visible');
+      $('.grid-rows-part').addClass('visible');
+    }, 300);
+  });
+
+  $('.grid-row .columns-btn').off('click.visualGrid').on('click.visualGrid', function() {
+    if ($(this).hasClass('active')) return;
+    $('.grid-row .btn-normal').removeClass('active').addClass('not-active');
+    Cookies.set('view', 'columns', { expires: 14, sameSite: 'Lax', secure: window.location.protocol === 'https:' });
+    $(this).addClass('active').removeClass('not-active');
+    setTimeout(function() {
+      $('.grid-rows-part').removeClass('visible');
+      $('.grid-columns-part').addClass('visible');
+    }, 300);
+  });
 }
 
 
@@ -1498,18 +1481,19 @@ function initScrolltriggerAnimations() {
     let tl = gsap.timeline({
       scrollTrigger: {
         trigger: triggerElement,
-        toggleActions:'play none none reset', 
-        start: "0% 100%",
-        end: "100% 0%"
+        toggleActions:'play none none none', 
+        start: "top 92%",
+        once: true
       }
     });
     if(targetElement) {
       tl.from(targetElement, {
         y: "100%",
-        stagger: .01,
+        stagger: .012,
         ease: "power3.out",
-        duration: 1,
-        delay: 0
+        duration: .85,
+        delay: 0,
+        clearProps: "transform"
       });
     }
   });
@@ -1741,16 +1725,15 @@ function initScrolltriggerAnimations() {
  * Terms & Privacy Modal (Accessible Dialog with Focus & Keyboard Handling)
  */
 function initTermsModal() {
-  const termsLink = document.getElementById('open-terms');
   const termsModal = document.getElementById('terms-modal');
   const closeTerms = document.getElementById('close-terms');
-  if (!termsLink || !termsModal || !closeTerms) return;
+  if (!termsModal || !closeTerms) return;
 
   let lastFocusedElement = null;
 
-  function openModal(e) {
+  function openModal(e, triggerEl) {
     if (e) e.preventDefault();
-    lastFocusedElement = document.activeElement;
+    lastFocusedElement = triggerEl || document.activeElement;
     termsModal.classList.add('active');
     termsModal.setAttribute('aria-hidden', 'false');
     safeScrollCall('stop');
@@ -1764,10 +1747,13 @@ function initTermsModal() {
     if (!document.querySelector('main.nav-active')) {
       safeScrollCall('start');
     }
-    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+    if (lastFocusedElement && document.contains(lastFocusedElement) && typeof lastFocusedElement.focus === 'function') {
       lastFocusedElement.focus();
     } else {
-      termsLink.focus();
+      const fallbackTrigger = document.querySelector('[data-open-terms], #open-terms');
+      if (fallbackTrigger && typeof fallbackTrigger.focus === 'function') {
+        fallbackTrigger.focus();
+      }
     }
   }
 
@@ -1781,7 +1767,12 @@ function initTermsModal() {
     }, { passive: true });
   }
 
-  termsLink.addEventListener('click', openModal);
+  document.addEventListener('click', (e) => {
+    const trigger = e.target && e.target.closest ? e.target.closest('#open-terms, [data-open-terms]') : null;
+    if (trigger) {
+      openModal(e, trigger);
+    }
+  });
   closeTerms.addEventListener('click', closeModal);
 
   termsModal.addEventListener('click', (e) => {

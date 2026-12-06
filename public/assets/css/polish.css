@@ -1,0 +1,773 @@
+/* ============================================================================
+   Sistema de Diseño: Samsung One UI + Claymorfismo Suave Discreto (insp. tjg.gg)
+   Respeta estrictamente REGLA-COLORES.md:
+   - Fondo principal #FFFFFF y superficies claras porcelana (#F7F9FC)
+   - Texto oscuro #0a192f (NUNCA #0a192f ni rgba(10,25,47,...) en backgrounds)
+   - Iconos 3D de química sueltos, sin cajas ni marcos artificiales
+   ============================================================================ */
+
+:root {
+  --oneui-radius-xl: 28px;
+  --oneui-radius-lg: 20px;
+  --oneui-radius-md: 16px;
+  --oneui-radius-pill: 999px;
+
+  /* Superficie porcelana clara y claymorfismo discreto (luz superior interna + cojín suave) */
+  --clay-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%);
+  --clay-pill-bg: linear-gradient(180deg, #FFFFFF 0%, #F4F7FB 100%);
+  --clay-border: 1px solid rgba(15, 23, 42, 0.065);
+  --clay-shadow:
+    0 14px 34px -12px rgba(15, 23, 42, 0.07),
+    0 3px 10px -3px rgba(15, 23, 42, 0.035),
+    inset 0 2px 2px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(15, 23, 42, 0.03);
+  --clay-shadow-hover:
+    0 20px 42px -14px rgba(15, 23, 42, 0.105),
+    0 6px 16px -4px rgba(69, 92, 233, 0.06),
+    inset 0 2px 2px #FFFFFF,
+    inset 0 -2px 6px rgba(69, 92, 233, 0.04);
+  --clay-pill-shadow:
+    0 6px 16px -6px rgba(15, 23, 42, 0.07),
+    inset 0 1.5px 1.5px #FFFFFF,
+    inset 0 -1.5px 3px rgba(15, 23, 42, 0.035);
+  --oneui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ============================================================================
+   1. NAVEGACIÓN ONE UI (elimina sombras grises dobles heredadas en links)
+   ============================================================================ */
+.nav-bar .btn,
+.nav-bar .btn:hover,
+.fixed-nav .btn,
+.fixed-nav .btn:hover,
+.contact-glass-card .btn,
+.contact-glass-card .btn:hover {
+  transform: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.nav-bar .btn-link .btn-click {
+  border-radius: var(--oneui-radius-pill) !important;
+  padding: 0.42em 0.95em !important;
+  height: auto !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: background-color 0.22s var(--oneui-ease), transform 0.22s var(--oneui-ease) !important;
+}
+
+.nav-bar .btn-link .btn-click:hover {
+  background: rgba(15, 23, 42, 0.045) !important;
+  box-shadow: none !important;
+  transform: translateY(-1px) !important;
+}
+
+.nav-bar .btn-link.active .btn-click {
+  background: linear-gradient(180deg, #F6F8FC 0%, #EDF1F8 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  box-shadow: inset 0 1px 1px #FFFFFF, 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+}
+
+.nav-bar .btn-link.active .btn-click::after {
+  display: none !important;
+}
+
+.fixed-nav .btn-link .btn-click:hover,
+.contact-glass-card .btn-link .btn-click:hover {
+  box-shadow: none !important;
+  transform: translateX(3px) !important;
+}
+
+/* Botón flotante de menú móvil: cápsula circular clay suave */
+.btn-hamburger {
+  border-radius: 50% !important;
+  background: var(--clay-pill-bg) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow:
+    0 10px 26px -6px rgba(15, 23, 42, 0.14),
+    inset 0 1.5px 1.5px #FFFFFF,
+    inset 0 -2px 4px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* ============================================================================
+   2. IDENTIDAD VISUAL: NUEVO LOGO AF (Squircle One UI + Claymorfismo Discreto)
+   ============================================================================ */
+
+/* Insignia AF en cabeceras de Contacto y todos los Footers (.profile-picture) */
+.profile-picture {
+  background-image: url("/assets/img/avatar.webp?v=20261206c") !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-color: #FFFFFF !important;
+  border-radius: 29% !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow:
+    0 10px 22px -8px rgba(15, 23, 42, 0.10),
+    0 2px 6px rgba(16, 112, 62, 0.05),
+    inset 0 1.5px 1.5px #FFFFFF,
+    inset 0 -1.5px 3px rgba(15, 23, 42, 0.035) !important;
+}
+
+/* Sección Sobre mí: quitar cualquier sombra heredada y dar holgura inferior al bloque de tags */
+.about-image,
+section.about-image {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding-bottom: clamp(3rem, 5vw, 4.25rem) !important;
+}
+
+@media screen and (min-width: 841px) {
+  .about-image .container > .row {
+    display: flex;
+    align-items: center;
+  }
+
+  .about-image .flex-col:nth-child(1) {
+    width: 48% !important;
+    padding-right: clamp(1.5rem, 3vw, 3rem) !important;
+  }
+
+  .about-image .flex-col:nth-child(2) {
+    width: 52% !important;
+  }
+}
+
+.about-image .flex-col:nth-child(1) p {
+  line-height: 1.65;
+  color: #0a192f;
+}
+
+.about-identity-block {
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1.35rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
+.about-identity-block .identity-initials {
+  display: flex;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Medallón Squircle One UI para el nuevo logo AF en Sobre mí */
+.about-logo {
+  width: clamp(220px, 24vw, 296px);
+  aspect-ratio: 1 / 1;
+  border-radius: 30% !important;
+  padding: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(165deg, #FFFFFF 0%, #F4F7FB 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  box-shadow:
+    0 22px 48px -16px rgba(15, 23, 42, 0.095),
+    0 6px 16px -4px rgba(16, 112, 62, 0.06),
+    inset 0 2.5px 3px #FFFFFF,
+    inset 0 -3px 8px rgba(15, 23, 42, 0.035) !important;
+  transition: transform 0.35s var(--oneui-ease), box-shadow 0.35s var(--oneui-ease);
+}
+
+.about-logo:hover {
+  transform: translateY(-4px) scale(1.015);
+  box-shadow:
+    0 28px 56px -16px rgba(15, 23, 42, 0.12),
+    0 8px 20px -4px rgba(16, 112, 62, 0.08),
+    inset 0 2.5px 3px #FFFFFF,
+    inset 0 -3px 8px rgba(16, 112, 62, 0.04) !important;
+}
+
+.about-logo img,
+.about-logo img.logo {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  background: transparent !important;
+  mix-blend-mode: normal !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.identity-tags {
+  justify-content: center !important;
+  gap: 0.55rem !important;
+}
+
+.identity-tags span {
+  background: var(--clay-pill-bg) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: var(--clay-pill-shadow) !important;
+  border-radius: var(--oneui-radius-pill) !important;
+  padding: 0.45em 1.05em !important;
+  font-size: 0.78rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  color: #0a192f !important;
+  transition: transform 0.22s var(--oneui-ease), border-color 0.22s ease;
+}
+
+.identity-tags span:hover {
+  transform: translateY(-2px);
+  border-color: rgba(16, 112, 62, 0.28) !important;
+}
+
+/* ============================================================================
+   3. ICONOS 3D DE QUÍMICA (sueltos, sin caja de cristal alrededor del icono)
+   ============================================================================ */
+img.chem-icon {
+  display: block;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  user-select: none;
+  pointer-events: none;
+  transition: transform 0.45s var(--oneui-ease) !important;
+}
+
+img.chem-icon:hover {
+  transform: none !important;
+}
+
+/* ============================================================================
+   4. BLOQUES DE ENFOQUE ONE UI EN INICIO Y SOBRE MÍ (insp. tjg.gg + One UI PDF)
+   ============================================================================ */
+
+/* Inicio: evitar recorte superior de acentos en h4 y dar respiro antes de los bloques */
+.home-intro h4.span-lines .span-line {
+  padding-top: 0.1em;
+  margin-top: -0.1em;
+}
+
+/* Inicio: 3 bloques de enfoque One UI con claymorfismo discreto */
+.home-areas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  width: 100%;
+  margin-top: clamp(3.25rem, 6vw, 4.75rem);
+  padding-top: 0;
+  border-top: none;
+}
+
+.home-area {
+  display: flex;
+  align-items: center;
+  gap: 1.05rem;
+  padding: 1.35rem 1.45rem;
+  border-radius: 26px;
+  background: var(--clay-bg);
+  border: var(--clay-border);
+  box-shadow: var(--clay-shadow);
+  color: #0a192f !important;
+  text-decoration: none !important;
+  transition: transform 0.26s var(--oneui-ease), box-shadow 0.26s var(--oneui-ease), border-color 0.26s ease;
+}
+
+.home-area:hover {
+  transform: translateY(-3px) scale(1.01);
+  box-shadow: var(--clay-shadow-hover);
+  border-color: rgba(69, 92, 233, 0.18);
+}
+
+.home-area:active {
+  transform: scale(0.99);
+}
+
+.home-area .chem-icon {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.home-area:hover .chem-icon {
+  transform: translateY(-3px) scale(1.04) !important;
+}
+
+.home-area strong {
+  display: block;
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #0a192f;
+}
+
+.home-area span {
+  display: block;
+  font-size: 0.86rem;
+  line-height: 1.42;
+  color: #525866;
+  margin-top: 0.2rem;
+}
+
+/* Sobre mí: 3 tarjetas de enfoque One UI para servicios */
+@media screen and (min-width: 769px) {
+  .about-services .row:nth-child(2) {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 1.5rem !important;
+    width: 100% !important;
+    margin-left: 0 !important;
+  }
+}
+
+.about-services .row:nth-child(2) .flex-col {
+  width: auto !important;
+  padding: 2rem 1.85rem !important;
+  border-radius: var(--oneui-radius-xl) !important;
+  background: var(--clay-bg) !important;
+  border: var(--clay-border) !important;
+  box-shadow: var(--clay-shadow) !important;
+  transition: transform 0.28s var(--oneui-ease), box-shadow 0.28s var(--oneui-ease), border-color 0.28s ease;
+}
+
+.about-services .row:nth-child(2) .flex-col:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--clay-shadow-hover) !important;
+  border-color: rgba(69, 92, 233, 0.16) !important;
+}
+
+.about-services .service-icon {
+  width: 82px;
+  height: 82px;
+  margin: 0 0 1.15rem -4px;
+}
+
+.about-services .flex-col:hover .service-icon {
+  transform: translateY(-4px) scale(1.03) !important;
+}
+
+.about-services .row:nth-child(2) .flex-col h5 {
+  display: inline-block !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: #455CE9 !important;
+  background: rgba(69, 92, 233, 0.08);
+  padding: 0.25em 0.75em !important;
+  border-radius: var(--oneui-radius-pill);
+  margin-bottom: 0.9rem !important;
+}
+
+.about-services .row:nth-child(2) .flex-col .stripe {
+  background-color: rgba(15, 23, 42, 0.07) !important;
+  margin-bottom: 1.25rem !important;
+}
+
+.about-services .row:nth-child(2) .flex-col h4 {
+  font-size: 1.35rem;
+  margin-bottom: 0.65rem !important;
+  color: #0a192f;
+}
+
+.about-services .row:nth-child(2) .flex-col p {
+  padding-top: 0 !important;
+  line-height: 1.6;
+  color: #475061;
+}
+
+/* ============================================================================
+   5. BOTONES Y PÍLDORAS TÁCTILES ONE UI (Contenidos vs Suaves)
+   ============================================================================ */
+
+/* Botones cápsula secundarios (Sobre mí, correo footer, Global) */
+.home-intro .btn-normal .btn-click,
+.footer .btn-normal .btn-click {
+  background: var(--clay-pill-bg) !important;
+  border: 1px solid rgba(15, 23, 42, 0.11) !important;
+  box-shadow: var(--clay-pill-shadow) !important;
+  border-radius: var(--oneui-radius-pill) !important;
+  transition: transform 0.24s var(--oneui-ease), box-shadow 0.24s var(--oneui-ease), border-color 0.24s ease !important;
+}
+
+.home-intro .btn-normal:hover .btn-click,
+.footer .btn-normal:hover .btn-click {
+  border-color: #455CE9 !important;
+  box-shadow: 0 10px 24px -6px rgba(69, 92, 233, 0.28) !important;
+}
+
+.home-intro .btn-normal:hover .btn-text-inner,
+.footer-wrap.theme-dark .btn-normal:hover .btn-text .btn-text-inner {
+  color: #FFFFFF !important;
+}
+
+/* Botones circulares primarios (Contáctame, Enviar mensaje) */
+.btn-round .btn-click {
+  box-shadow:
+    0 16px 34px -8px rgba(69, 92, 233, 0.36),
+    inset 0 2px 4px rgba(255, 255, 255, 0.30),
+    inset 0 -4px 8px rgba(22, 35, 130, 0.24) !important;
+}
+
+.btn-round .btn-text-inner,
+.footer .btn-round .btn-text,
+.footer .btn-round .btn-text-inner,
+.btn-contact-send .btn-round .btn-text,
+.btn-contact-send .btn-round input#form-submit-btn,
+.btn-contact-send .btn-round .form-btn,
+.contact-header .btn-round input#form-submit-btn,
+.contact-header.theme-dark .btn-round input#form-submit-btn {
+  color: #FFFFFF !important;
+}
+
+/* ============================================================================
+   6. PROYECTOS (work.html): FILTROS CÁPSULA + LISTA EN BLOQUE DE ENFOQUE ONE UI
+   ============================================================================ */
+main#work .work-filters .toggle-row .btn,
+main#work .work-filters .toggle-row .btn:hover {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+main#work .work-filters .toggle-row .btn-normal .btn-click {
+  background: var(--clay-pill-bg) !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  box-shadow: var(--clay-pill-shadow) !important;
+  border-radius: var(--oneui-radius-pill) !important;
+  transform: none !important;
+  transition: transform 0.22s var(--oneui-ease), background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease !important;
+}
+
+main#work .work-filters .toggle-row .btn-normal .btn-text-inner,
+main#work .work-filters .toggle-row .btn-normal .count-nr,
+main#work .work-filters .toggle-row .btn-normal.not-active .btn-text-inner,
+main#work .work-filters .toggle-row .btn-normal.not-active .count-nr {
+  color: #0a192f !important;
+  opacity: 1 !important;
+}
+
+main#work .work-filters .toggle-row .btn-normal:hover .btn-click {
+  border-color: rgba(69, 92, 233, 0.45) !important;
+  transform: translateY(-2px) !important;
+}
+
+main#work .work-filters .toggle-row .btn-normal.active .btn-click {
+  background: linear-gradient(180deg, #5268F2 0%, #3E54DF 100%) !important;
+  border-color: rgba(51, 75, 211, 0.65) !important;
+  box-shadow:
+    0 10px 22px -6px rgba(69, 92, 233, 0.38),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.32),
+    inset 0 -2px 4px rgba(22, 35, 130, 0.28) !important;
+}
+
+main#work .work-filters .toggle-row .btn-normal.active .btn-text-inner,
+main#work .work-filters .toggle-row .btn-normal.active .count-nr {
+  color: #FFFFFF !important;
+}
+
+/* Lista de proyectos agrupada en contenedor One UI 28px (como tjg.gg .list-group) */
+main#work .small-work-grid .grid-sub-title {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+main#work .small-work-grid ul.work-items {
+  background: var(--clay-bg);
+  border: var(--clay-border);
+  box-shadow: var(--clay-shadow);
+  border-radius: var(--oneui-radius-xl);
+  padding: 0.45rem 1.5rem !important;
+  margin-bottom: calc(var(--section-padding) * 0.5);
+}
+
+main#work .small-work-grid ul.work-items > li:first-child > .stripe,
+main#work .small-work-grid ul.work-items > .stripe.last {
+  display: none !important;
+}
+
+main#work .small-work-grid ul.work-items .stripe {
+  background-color: rgba(15, 23, 42, 0.07) !important;
+}
+
+main#work .small-work-grid ul.work-items li a.row {
+  border-radius: var(--oneui-radius-lg);
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
+  transition: background-color 0.22s ease, transform 0.22s var(--oneui-ease) !important;
+}
+
+main#work .small-work-grid ul.work-items li a.row:hover {
+  opacity: 1 !important;
+  background-color: rgba(69, 92, 233, 0.045);
+}
+
+main#work .small-work-grid ul.work-items li a.row:hover h4 span {
+  color: #455CE9;
+}
+
+/* Vista previa flotante en desktop: squircle One UI limpio (solo cuando está activa) */
+.mouse-pos-list-image {
+  border-radius: var(--oneui-radius-xl) !important;
+  overflow: hidden !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+.mouse-pos-list-image.active {
+  box-shadow: 0 24px 52px -14px rgba(15, 23, 42, 0.22) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Tarjetas de proyectos en tablet/móvil (estilo app cards de tjg.gg) */
+main#work .work-tiles ul li .single-tile-wrap > a.row {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--clay-bg);
+  border: var(--clay-border);
+  box-shadow: var(--clay-shadow);
+  border-radius: var(--oneui-radius-xl);
+  padding: 1.15rem 1.15rem 1.45rem 1.15rem;
+  transition: transform 0.26s var(--oneui-ease), box-shadow 0.26s var(--oneui-ease);
+}
+
+main#work .work-tiles ul li .single-tile-wrap > a.row:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--clay-shadow-hover);
+}
+
+main#work .work-tiles ul li a .tile-image {
+  border-radius: var(--oneui-radius-lg) !important;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+}
+
+main#work .work-tiles ul li a .stripe {
+  background-color: rgba(15, 23, 42, 0.07) !important;
+}
+
+/* ============================================================================
+   7. CONTACTO: FORMULARIO Y TARJETAS LATERALES ONE UI + CLAY SUAVE
+   ============================================================================ */
+@media screen and (min-width: 721px) {
+  .contact-header .row:nth-child(2) .flex-col:nth-child(1) {
+    width: 64% !important;
+    padding-right: clamp(1.5rem, 3vw, 2.5rem) !important;
+  }
+
+  .contact-header .row:nth-child(2) .flex-col:nth-child(2) {
+    width: 36% !important;
+    padding-left: clamp(0.75rem, 1.5vw, 1.25rem) !important;
+  }
+}
+
+.contact-header .form {
+  background: var(--clay-bg) !important;
+  border: var(--clay-border) !important;
+  border-radius: var(--oneui-radius-xl) !important;
+  box-shadow: var(--clay-shadow) !important;
+  padding: clamp(1.5rem, 3vw, 2.35rem) !important;
+}
+
+.contact-header input.field,
+.contact-header textarea.field {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  font-size: clamp(0.94rem, 1.05vw, 1.02rem) !important;
+  background: #F3F6FA !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: var(--oneui-radius-md) !important;
+  padding: 0.9rem 1.05rem !important;
+  box-shadow:
+    inset 0 2px 4px rgba(15, 23, 42, 0.035),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.9) !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.contact-header .row:nth-child(2) .flex-col:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.contact-header input.field:focus,
+.contact-header textarea.field:focus {
+  background: #FFFFFF !important;
+  border-color: #455CE9 !important;
+  box-shadow: 0 0 0 3.5px rgba(69, 92, 233, 0.13) !important;
+}
+
+.contact-glass-card {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  background: var(--clay-bg) !important;
+  border: var(--clay-border) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--clay-shadow) !important;
+  padding: 1.4rem 1.5rem !important;
+  margin-bottom: 1.15rem !important;
+}
+
+.contact-glass-card h5 {
+  color: #455CE9 !important;
+  opacity: 0.95 !important;
+  margin-bottom: 0.65rem !important;
+}
+
+.contact-glass-card .btn-link,
+.contact-glass-card .btn-click,
+.contact-glass-card .btn-text,
+.contact-glass-card .btn-text-inner {
+  max-width: 100% !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  height: auto !important;
+}
+
+/* ============================================================================
+   8. PÍLDORA LEGAL EN FOOTER Y DIÁLOGO MODAL ONE UI (cero solapamiento al hacer scroll)
+   ============================================================================ */
+.floating-terms {
+  display: none !important;
+}
+
+.bottom-footer {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0.75rem 1.25rem !important;
+  width: 100% !important;
+}
+
+.terms-footer-pill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--clay-pill-bg) !important;
+  color: #0a192f !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  border-radius: var(--oneui-radius-pill) !important;
+  box-shadow: var(--clay-pill-shadow) !important;
+  padding: 7px 15px !important;
+  font-size: 0.78rem !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: transform 0.22s var(--oneui-ease), border-color 0.22s ease;
+}
+
+.terms-footer-pill:hover {
+  transform: translateY(-2px);
+  border-color: rgba(69, 92, 233, 0.38) !important;
+  color: #455CE9 !important;
+}
+
+.modal-content {
+  background: #FFFFFF !important;
+  border-radius: var(--oneui-radius-xl) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow:
+    0 28px 64px -16px rgba(15, 23, 42, 0.28),
+    inset 0 2px 2px #FFFFFF !important;
+  padding: 2rem !important;
+}
+
+.modal-close {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50% !important;
+  background: #F3F6FA !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  font-size: 16px !important;
+  top: 18px !important;
+  right: 18px !important;
+}
+
+.modal-close:hover {
+  background: #E8EEF7 !important;
+  color: #455CE9 !important;
+}
+
+/* ============================================================================
+   9. ERGONOMÍA MÓVIL ONE UI (márgenes seguros >= 24px y diálogo inferior)
+   ============================================================================ */
+@media screen and (max-width: 840px) {
+  .home-areas {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .about-logo {
+    width: min(240px, 68vw);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  /* Márgenes laterales seguros estilo One UI (>= 24px) */
+  :root {
+    --container-padding: max(24px, 6vw);
+  }
+
+  /* Flecha del footer encima sin pisar el título */
+  .footer .container.medium .row:nth-child(1) .arrow {
+    position: static !important;
+    display: block !important;
+    margin-bottom: 0.75rem !important;
+  }
+
+  /* Flecha secundaria en Contacto oculta en móvil */
+  .contact-header .row:nth-child(1) .flex-col:nth-child(2) .arrow {
+    display: none !important;
+  }
+
+  /* Footer inferior limpio y apilado en móvil */
+  .footer .bottom-footer {
+    padding-bottom: 2rem !important;
+    justify-content: flex-start !important;
+  }
+
+  .footer .bottom-footer .flex-col {
+    text-align: left !important;
+  }
+
+  /* Diálogo inferior One UI en smartphones */
+  .modal-overlay {
+    align-items: flex-end !important;
+    padding: 12px !important;
+  }
+
+  .modal-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 84dvh !important;
+    border-radius: 26px !important;
+    padding: 1.5rem 1.35rem !important;
+    margin-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+
+  .about-services .service-icon {
+    width: 72px;
+    height: 72px;
+    margin: 0 0 0.85rem 0;
+  }
+
+  .about-services .row:nth-child(2) .flex-col {
+    padding: 1.65rem 1.5rem !important;
+    border-radius: 26px !important;
+  }
+
+  .about-services .row:nth-child(2) .flex-col h5:nth-child(1),
+  .about-services .row:nth-child(2) .flex-col h5 {
+    border-bottom: none !important;
+  }
+
+  main#work .work-tiles ul li {
+    padding-bottom: 1.35rem !important;
+  }
+
+  main#work .work-tiles ul li .single-tile-wrap {
+    padding-bottom: 0 !important;
+  }
+}

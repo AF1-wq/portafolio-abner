@@ -6,20 +6,22 @@
 <meta content="Hablemos de tu proyecto. Estoy disponible para colaborar en sitios web, interfaces y soluciones digitales hechas a medida para clientes de todo el mundo." name="description"/>
 <meta content="Contacto - Abner Franco" property="og:title"/>
 <meta content="Hablemos de tu proyecto. Estoy disponible para colaborar en sitios web, interfaces y soluciones digitales hechas a medida para clientes de todo el mundo." property="og:description"/>
-<meta content="https://abnerfranco.me/imagen1.webp" property="og:image"/>
+<meta content="https://abnerfranco.me/imagen1.webp?v=20261206c" property="og:image"/>
 <meta content="Abner Franco" property="og:site_name"/>
 <meta content="es_ES" property="og:locale"/>
 <meta content="website" property="og:type"/> <meta content="Contacto - Abner Franco" property="twitter:title"/>
 <meta content="Hablemos de tu proyecto. Estoy disponible para colaborar en sitios web, interfaces y soluciones digitales hechas a medida para clientes de todo el mundo." property="twitter:description"/>
-<meta content="https://abnerfranco.me/imagen1.webp" property="twitter:image"/>
+<meta content="https://abnerfranco.me/imagen1.webp?v=20261206c" property="twitter:image"/>
 <meta content="summary_large_image" name="twitter:card"/>
 
-<link rel="icon" href="/favicon.ico" sizes="any"/>
+<link rel="icon" href="/favicon.ico?v=20261206c" sizes="any"/>
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=20261206c"/>
 <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin/>
 <link href="https://abnerfranco.me/contact.html" rel="canonical"/>
 <link rel="preload" href="/assets/fonts/PortafolioSans-450-normal.otf" as="font" type="font/otf" crossorigin="anonymous"/>
 <link rel="stylesheet" href="/assets/css/fonts.css"/>
 <link rel="stylesheet" href="/assets/css/pages.css?v=20261206"/>
+<link rel="stylesheet" href="/assets/css/polish.css?v=20261206d"/>
 <noscript><style>.loading-screen{top:calc(-100%)!important;display:none!important;}main .once-in{transform:none!important;opacity:1!important;}</style></noscript>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-SGWQQRQ15Y"></script>
 <script>
@@ -114,54 +116,18 @@ main[data-barba-namespace="contact"] h1 span,
     stroke: #0a192f !important;
 }
 
-/* Submit Button Borders & Colors */
-.contact-header .btn-round .btn-click,
-.contact-header.theme-dark .btn-round .btn-click {
-    box-shadow: inset 0px 0px 0px 1px #0a192f !important;
-    -webkit-box-shadow: inset 0px 0px 0px 1px #0a192f !important;
-}
-
-.contact-header .btn-round .btn-fill,
-.contact-header.theme-dark .btn-round .btn-fill {
-    background-color: #0B0B0B !important;
-}
-
+/* Submit Button Spacing */
 .contact-header .btn-contact-send,
 .contact-header.theme-dark .btn-contact-send {
     margin-top: 2.5rem !important;
-}
-
-.contact-header .btn-round:hover .btn-click,
-.contact-header .btn-round.active .btn-click,
-.contact-header .btn-round:active .btn-click,
-.contact-header.theme-dark .btn-round:hover .btn-click,
-.contact-header.theme-dark .btn-round.active .btn-click,
-.contact-header.theme-dark .btn-round:active .btn-click {
-    box-shadow: inset 0px 0px 0px 1px transparent !important;
-    -webkit-box-shadow: inset 0px 0px 0px 1px transparent !important;
 }
 
 .contact-header input.form-btn,
 .contact-header input#form-submit-btn,
 .contact-header.theme-dark input.form-btn,
 .contact-header.theme-dark input#form-submit-btn {
-    color: #0a192f !important;
-    transition: color 0.3s ease;
-}
-
-.contact-header .btn-round:hover input.form-btn,
-.contact-header .btn-round.active input.form-btn,
-.contact-header .btn-round:active input.form-btn,
-.contact-header .btn-round:hover input#form-submit-btn,
-.contact-header .btn-round.active input#form-submit-btn,
-.contact-header .btn-round:active input#form-submit-btn,
-.contact-header.theme-dark .btn-round:hover input.form-btn,
-.contact-header.theme-dark .btn-round.active input.form-btn,
-.contact-header.theme-dark .btn-round:active input.form-btn,
-.contact-header.theme-dark .btn-round:hover input#form-submit-btn,
-.contact-header.theme-dark .btn-round.active input#form-submit-btn,
-.contact-header.theme-dark .btn-round:active input#form-submit-btn {
     color: #FFFFFF !important;
+    transition: color 0.3s ease;
 }
 
 .contact-header .btn-link:hover .btn-click .btn-text-inner,
@@ -335,12 +301,12 @@ main[data-barba-namespace="contact"] h1 span,
 <div class="form-col">
 <h5>03</h5>
 <label class="label" for="form-company">¿Nombre de tu organización/empresa?</label>
-<input autocomplete="organization" class="field" id="form-company" maxlength="150" name="company" placeholder="Tu empresa o proyecto (opcional)" type="text" value=""/>
+<input autocomplete="organization" class="field" id="form-company" maxlength="150" name="company" placeholder="Empresa o proyecto (opcional)" type="text" value=""/>
 </div>
 <div class="form-col">
 <h5>04</h5>
 <label class="label" for="form-service">¿Qué servicios estás buscando?</label>
-<input autocomplete="off" class="field" id="form-service" maxlength="300" name="service" placeholder="Desarrollo Web, Automatización, etc. (opcional)" type="text" value=""/>
+<input autocomplete="off" class="field" id="form-service" maxlength="300" name="service" placeholder="Desarrollo Web, Automatización, etc." type="text" value=""/>
 </div>
 <div class="form-col">
 <h5>05</h5>
@@ -415,8 +381,11 @@ main[data-barba-namespace="contact"] h1 span,
 </header>
 <footer class="section footer footer-contact theme-dark" data-scroll-section="">
 <div class="container no-padding">
-<div class="row bottom-footer" style="display: flex; justify-content: flex-end; width: 100%;">
-<div class="flex-col" style="text-align: right; margin-top: 1rem; margin-bottom: 1rem;">
+<div class="row bottom-footer">
+<div class="flex-col" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
+<a href="#terms-modal" role="button" data-barba-prevent="self" aria-haspopup="dialog" aria-controls="terms-modal" class="terms-footer-pill" data-open-terms>Términos y Privacidad</a>
+</div>
+<div class="flex-col" style="text-align: right; margin-top: 0.5rem; margin-bottom: 0.5rem;">
 <p style="opacity: 0.7;">© 2026 AF Company . San Salvador, El Salvador. Todos los derechos reservados.</p>
 </div>
 </div>
@@ -425,7 +394,7 @@ main[data-barba-namespace="contact"] h1 span,
 </div>
 </main>
 <script defer src="/assets/js/vendor.js?v=20261206"></script>
-<script defer src="/assets/js/main.js?v=20261206"></script>
+<script defer src="/assets/js/main.js?v=20261206d"></script>
 
 <a href="#terms-modal" role="button" data-barba-prevent="self" aria-haspopup="dialog" aria-controls="terms-modal" class="floating-terms" id="open-terms">Términos y Privacidad</a>
 
