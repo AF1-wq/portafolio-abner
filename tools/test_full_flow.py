@@ -1,16 +1,22 @@
 import os
 import sys
 import sqlite3
-import time
+import tempfile
+from pathlib import Path
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+os.environ.pop("MAIL_USERNAME", None)
+os.environ.pop("MAIL_PASSWORD", None)
+import app as appmod
 from app import app, init_db
 
 def test_full_flow():
-    print(">>> 1. Initializing DB and checking schema...")
+    print(">>> 1. Initializing temporary DB and checking schema...")
+    tmp_db = Path(tempfile.mkdtemp()) / "test_flow.db"
+    appmod.DB_PATH = tmp_db
     init_db()
     
-    conn = sqlite3.connect('messages.db')
+    conn = sqlite3.connect(tmp_db)
     c = conn.cursor()
     c.execute("PRAGMA table_info(messages)")
     cols = [row[1] for row in c.fetchall()]
@@ -36,9 +42,6 @@ def test_full_flow():
     print(f"Response JSON: {json_data}")
     assert response.status_code == 200, f"Expected 200, got {response.status_code}"
     assert json_data.get("ok") is True, f"Expected ok: True"
-    
-    # Wait 3 seconds for async SMTP thread to complete
-    time.sleep(3)
     
     print(">>> 3. Verifying database entry...")
     c.execute("SELECT id, name, email, company, service, message, source, timestamp FROM messages ORDER BY id DESC LIMIT 1")
@@ -77,10 +80,14 @@ def test_full_flow():
     print("Spam correctly ignored and not saved to DB!")
     
     print("\n>>> 5. Testing Static Page Routes...")
-    for route in ['/', '/contact', '/contact.html', '/about', '/about.html', '/work', '/work.html', '/archive', '/archive.html', '/index', '/index.html']:
+    for route in ['/', '/contact', '/contact.html', '/about', '/about.html', '/work', '/work.html', '/index', '/index.html', '/favicon.ico', '/healthz']:
         res = client.get(route)
         print(f"GET {route.ljust(15)} -> HTTP {res.status_code}")
         assert res.status_code == 200, f"Route {route} returned status {res.status_code}"
+
+    res_404 = client.get('/nonexistent-page')
+    assert res_404.status_code == 404, f"Expected 404 on missing page, got {res_404.status_code}"
+    conn.close()
         
     print("\n ALL TESTS PASSED SUCCESSFULLY!")
 

@@ -1979,7 +1979,7 @@ input[type=radio] {
    position: relative;
    display: inline-flex;
    border-radius:  16px;
-   background: url("/imagen1.webp") center center no-repeat;
+   background: url("/assets/img/avatar.webp") center center no-repeat;
    background-size: cover;
    width: clamp(4.5em, 6.5vw, 8em);
    height: clamp(4.5em, 6.5vw, 8em);
@@ -3238,7 +3238,7 @@ main.touch .main-wrap {
 }
 
 .small-work-grid .work-items li.visible {
-   max-height: calc(clamp(1.75em, 2.3vw, 2.5em) + 4.4em);
+   max-height: none;
 }
 
 .small-work-grid .work-items {
@@ -6121,8 +6121,8 @@ main.touch .case-intro-image .btn-wrap {
   --apple-radius-sm: 16px;
 }
 
-/* Glassmorphism Navbar / Headers */
-nav, .nav, .menu, .fixed-nav, [data-scroll-section] header {
+/* Glassmorphism Navbar / Menú lateral (sin forzar blur en secciones de fondo blanco sólido) */
+nav, .nav, .menu, .fixed-nav {
     backdrop-filter: var(--apple-blur) !important;
     -webkit-backdrop-filter: var(--apple-blur) !important;
 }
@@ -7334,6 +7334,35 @@ main.nav-active .toggle span:nth-child(3) {
   border-color: #cccccc;
 }
 
+
+/* Optimización de rendimiento GPU, viewport dinámico (dvh), safe-area y teclado (PC & Móvil) */
+.btn, .btn-click, a, button, input[type="submit"], .toggle {
+    touch-action: manipulation;
+}
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, [role="button"]:focus-visible {
+    outline: 2px solid #455CE9 !important;
+    outline-offset: 3px !important;
+}
+@supports (height: 100dvh) {
+    .modal-overlay {
+        height: 100dvh;
+    }
+    .fixed-nav {
+        height: 100dvh;
+    }
+}
+.floating-terms {
+    bottom: max(12px, env(safe-area-inset-bottom, 12px));
+}
+@media screen and (max-width: 768px) {
+    .btn-link, .btn-link .btn-click, .btn-normal {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+    .fixed-nav-inner {
+        padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}
 
 /* Accesibilidad: Respetar preferencia de movimiento reducido sin alterar el diseño */
 @media (prefers-reduced-motion: reduce) {

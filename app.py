@@ -1,8 +1,10 @@
+import atexit
 import os
 import re
 import hmac
 import ssl
 import sqlite3
+import threading
 from pathlib import Path
 from datetime import datetime
 import smtplib
@@ -22,12 +24,23 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = (BASE_DIR / "public").resolve()
-DB_PATH = BASE_DIR / "messages.db"
+DB_PATH = Path(os.environ.get("DATABASE_PATH", str(BASE_DIR / "messages.db"))).resolve()
 
 load_dotenv()
 
-# Habilitar CSP y HTTPS en producción respetando estrictamente los estilos y scripts del diseño
-is_prod = os.environ.get("FLASK_ENV") == "production" or os.environ.get("RENDER") == "true" or "DYNO" in os.environ
+# Detectar entorno de producción (incluyendo despliegues Gunicorn en VPS/Docker/DigitalOcean/Render/Heroku)
+_flask_env = os.environ.get("FLASK_ENV", "").strip().lower()
+is_prod = _flask_env == "production" or (
+    _flask_env != "development"
+    and (
+        os.environ.get("RENDER") == "true"
+        or any(
+            k in os.environ
+            for k in ("DYNO", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "K_SERVICE", "DIGITALOCEAN_APP_ID")
+        )
+        or "gunicorn" in os.environ.get("SERVER_SOFTWARE", "").lower()
+    )
+)
 
 app = Flask(__name__, static_folder=None)
 
@@ -50,11 +63,34 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=is_prod,
     JSON_SORT_KEYS=False,
+    # [RENDIMIENTO] Compresión Brotli + Gzip incluyendo fuentes OTF y SVGs
+    COMPRESS_ALGORITHM=["br", "gzip", "deflate"],
+    COMPRESS_MIMETYPES=[
+        "text/html",
+        "text/css",
+        "text/xml",
+        "text/plain",
+        "application/json",
+        "application/javascript",
+        "text/javascript",
+        "application/xml",
+        "image/svg+xml",
+        "image/x-icon",
+        "font/otf",
+        "font/ttf",
+        "font/woff",
+        "application/font-sfnt",
+        "application/x-font-opentype",
+        "application/vnd.ms-opentype",
+    ],
+    COMPRESS_MIN_SIZE=256,
 )
 Compress(app)
 
-# Pool controlado de hilos para envío de correos asíncronos sin agotar recursos
+# Pool controlado de hilos con cola acotada para envío de correos asíncronos sin agotar RAM
 mail_executor = ThreadPoolExecutor(max_workers=3, thread_name_prefix="mail_worker")
+_mail_queue_sem = threading.BoundedSemaphore(25)
+atexit.register(lambda: mail_executor.shutdown(wait=False))
 
 # [SEGURIDAD] CSP ajustada a los recursos que realmente usa el sitio:
 #  - Se eliminó 'unsafe-eval' (el código no usa eval/new Function).
@@ -83,7 +119,8 @@ csp = {
 }
 Talisman(
     app,
-    content_security_policy=csp if is_prod else None,
+    # [SEGURIDAD] CSP siempre activa (tanto en desarrollo como en producción)
+    content_security_policy=csp,
     force_https=is_prod,
     strict_transport_security=is_prod,
     strict_transport_security_max_age=31536000,
@@ -100,17 +137,30 @@ Talisman(
     },
 )
 
-if is_prod:
-    # [SEGURIDAD] Solo se confía en X-Forwarded-For / X-Forwarded-Proto del proxy de la plataforma.
-    # No se confía en X-Forwarded-Host / Prefix (evita Host header injection).
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
-# Backend explícito para Limiter (permite Redis mediante RATELIMIT_STORAGE_URI o fallback a memoria sin advertencias)
+@app.after_request
+def _extra_security_headers(response):
+    response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    return response
+
+
+try:
+    _trusted_proxies = max(0, min(3, int(os.environ.get("TRUSTED_PROXIES", "1" if is_prod else "0"))))
+except ValueError:
+    _trusted_proxies = 1 if is_prod else 0
+
+if _trusted_proxies > 0:
+    # [SEGURIDAD] Solo se confía en X-Forwarded-For / X-Forwarded-Proto del proxy configurado.
+    # No se confía en X-Forwarded-Host / Prefix (evita Host header injection).
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=_trusted_proxies, x_proto=_trusted_proxies)
+
+# Backend explícito para Limiter (exime activos estáticos cacheados para evitar falsos 429 bajo CGNAT/NAT)
 limiter = Limiter(
     get_remote_address,
     app=app,
-    default_limits=["300 per day", "100 per hour"],
-    storage_uri=os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
+    default_limits=["2000 per day", "600 per hour"],
+    storage_uri=os.environ.get("RATELIMIT_STORAGE_URI", "memory://"),
 )
 
 # ---------------------------------------------------------------------------
@@ -145,8 +195,17 @@ def _smtp_send(smtp_user: str, smtp_password: str, msg) -> None:
         server.send_message(msg)
 
 
+def _connect_db() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
+    conn.execute("PRAGMA busy_timeout = 5000;")
+    conn.execute("PRAGMA synchronous = NORMAL;")
+    conn.execute("PRAGMA foreign_keys = ON;")
+    return conn
+
+
 def init_db():
-    with sqlite3.connect(DB_PATH, timeout=30.0) as conn:
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    with _connect_db() as conn:
         conn.execute("PRAGMA journal_mode=WAL;")
         cursor = conn.cursor()
         cursor.execute('''
@@ -170,7 +229,13 @@ def init_db():
                     cursor.execute(f"ALTER TABLE messages ADD COLUMN {col_name} TEXT")
                 except sqlite3.OperationalError:
                     pass
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp DESC)")
         conn.commit()
+    try:
+        if os.name != "nt" and os.path.exists(DB_PATH):
+            os.chmod(DB_PATH, 0o600)
+    except OSError:
+        pass
 
 init_db()
 
@@ -185,6 +250,17 @@ ALLOWED_STATIC_EXT = {
     ".woff", ".woff2", ".ttf", ".otf", ".eot",
     ".mp4", ".webm", ".mp3", ".ogg", ".pdf",
 }
+
+
+@limiter.request_filter
+def _exempt_static_assets() -> bool:
+    if request.method not in ("GET", "HEAD"):
+        return False
+    req_path = request.path or ""
+    if req_path.startswith(("/assets/", "/fonts/")):
+        return True
+    ext = Path(req_path).suffix.lower()
+    return ext in ALLOWED_STATIC_EXT and ext != ".html"
 
 
 def _is_allowed_static(relative_path: str) -> bool:
@@ -208,20 +284,32 @@ def _safe_send(relative_path: str):
         abort(404)
     if not file_path.is_file():
         abort(404)
-    # Cache estático de 1 año (31536000 s) para assets y fuentes; revalidación para HTML (evita caché obsoleto en Barba.js)
+    # Cache estático largo para assets/fuentes; caché moderado para medios en raíz; revalidación ETag para HTML
     ext = Path(relative_path).suffix.lower()
+    is_versioned_or_asset = any(relative_path.startswith(prefix) for prefix in ("assets/", "fonts/"))
     if ext == ".html":
         max_age = 0
-    elif any(relative_path.startswith(prefix) for prefix in ["assets/", "fonts/"]):
+    elif is_versioned_or_asset:
         max_age = 31536000
+    elif ext in {".webp", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".avif", ".woff", ".woff2", ".otf", ".ttf"}:
+        max_age = 604800
     else:
-        max_age = None
-    response = send_from_directory(PUBLIC_DIR, relative_path, max_age=max_age)
+        max_age = 3600
+    response = send_from_directory(PUBLIC_DIR, relative_path, max_age=max_age, conditional=True)
     if ext == ".html":
         response.headers['Cache-Control'] = 'no-cache, must-revalidate'
-    elif ext in {'.webp', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico'}:
+    elif is_versioned_or_asset:
+        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+    elif max_age >= 604800:
+        response.headers['Cache-Control'] = 'public, max-age=604800, stale-while-revalidate=86400'
+    if ext in {'.webp', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico', '.avif'}:
         response.headers['Cross-Origin-Resource-Policy'] = 'cross-origin'
     return response
+
+@app.get("/healthz")
+@limiter.exempt
+def healthz():
+    return jsonify({"ok": True}), 200
 
 @app.get("/")
 def home():
@@ -289,15 +377,34 @@ def static_files(requested_path: str):
             return _safe_send(requested_path)
 
     # 2. Alias con extensión .html (ej. /contact -> contact.html)
-    candidate_html = PUBLIC_DIR / f"{requested_path}.html"
-    if candidate_html.is_file():
-        return _safe_send(f"{requested_path}.html")
+    if "." not in requested_path.split("/")[-1]:
+        candidate_html = PUBLIC_DIR / f"{requested_path}.html"
+        if candidate_html.is_file():
+            return _safe_send(f"{requested_path}.html")
 
-    # 3. Solicitud de index o fallback al inicio
-    return _safe_send("index.html")
+    # 3. No devolver Soft-404 con index.html en archivos/rutas inexistentes (evita fugas SEO y descargas basura)
+    abort(404)
 
 
-def _send_email_async(smtp_user, smtp_password, email, name, message, source, company="", service=""):
+def _extract_safe_hostname(url_value: str):
+    """Extrae el hostname de forma segura rechazando credenciales embebidas, esquemas no HTTP y puertos inválidos."""
+    if not url_value or len(url_value) > 2048:
+        return None
+    try:
+        parsed = urlparse(url_value)
+        if parsed.scheme not in ("http", "https"):
+            return None
+        if parsed.username is not None or parsed.password is not None:
+            return None
+        if not parsed.hostname:
+            return None
+        _ = parsed.port  # lanza ValueError si el puerto es malformado
+        return parsed.hostname.lower()
+    except ValueError:
+        return None
+
+
+def _send_email_async(smtp_user, smtp_password, email, name, message, source, company="", service="", release_sem=False):
     try:
         msg = MIMEMultipart()
         msg['From'] = formataddr(("Portafolio Abner Franco", smtp_user))
@@ -347,12 +454,20 @@ def _send_email_async(smtp_user, smtp_password, email, name, message, source, co
         app.logger.info("Correo enviado exitosamente (Origen: %r)", source or 'formulario')
     except Exception:
         app.logger.exception("Error al enviar el correo SMTP asíncrono")
+    finally:
+        if release_sem:
+            _mail_queue_sem.release()
 
 @app.post("/api/send-message")
 @limiter.limit("5 per minute; 30 per hour; 100 per day")
 def send_message():
-    # [SEGURIDAD] Protección CSRF: Validar Origin o Referer contra request.host
-    # en lugar de forzar JSON, para mantener compatibilidad con formularios html.
+    # [SEGURIDAD] Protección CSRF multicapa: Fetch Metadata + Origin/Referer con parseo RFC estricto
+    # (previene bypass mediante credenciales en URL como https://host:x@evil.com e inyección en logs)
+    sec_fetch_site = (request.headers.get("Sec-Fetch-Site") or "").strip().lower()
+    if sec_fetch_site == "cross-site":
+        app.logger.warning("CSRF bloqueado (Sec-Fetch-Site=cross-site, host=%r)", _clean_line(request.host)[:120])
+        return jsonify({"error": "Acceso denegado por política de seguridad"}), 403
+
     origin = request.headers.get("Origin")
     referer = request.headers.get("Referer")
 
@@ -360,13 +475,16 @@ def send_message():
         app.logger.warning("CSRF bloqueado: Falta Origin y Referer")
         return jsonify({"error": "Acceso denegado por política de seguridad"}), 403
 
-    req_host = request.host.split(':')[0]
-
-    if origin and urlparse(origin).netloc.split(':')[0] != req_host:
-        app.logger.warning(f"CSRF bloqueado: Origin={origin}, host={request.host}")
+    req_host = _extract_safe_hostname(f"http://{request.host}")
+    if not req_host:
+        app.logger.warning("CSRF bloqueado: Host inválido=%r", _clean_line(request.host)[:120])
         return jsonify({"error": "Acceso denegado por política de seguridad"}), 403
-    if referer and urlparse(referer).netloc.split(':')[0] != req_host:
-        app.logger.warning(f"CSRF bloqueado: Referer={referer}, host={request.host}")
+
+    if origin and _extract_safe_hostname(origin) != req_host:
+        app.logger.warning("CSRF bloqueado: Origin=%r, host=%r", _clean_line(origin)[:160], _clean_line(request.host)[:120])
+        return jsonify({"error": "Acceso denegado por política de seguridad"}), 403
+    if referer and _extract_safe_hostname(referer) != req_host:
+        app.logger.warning("CSRF bloqueado: Referer=%r, host=%r", _clean_line(referer)[:160], _clean_line(request.host)[:120])
         return jsonify({"error": "Acceso denegado por política de seguridad"}), 403
 
     data = request.get_json(silent=True)
@@ -399,7 +517,7 @@ def send_message():
         return jsonify({"error": "Por favor ingresa un correo electrónico válido"}), 400
 
     try:
-        with sqlite3.connect(DB_PATH, timeout=30.0) as conn:
+        with _connect_db() as conn:
             cursor = conn.cursor()
             # Consulta parametrizada (protección contra SQL injection)
             cursor.execute(
@@ -409,15 +527,22 @@ def send_message():
             conn.commit()
         app.logger.info("Mensaje guardado en DB (source: %r)", source or "formulario")
         
-        # Enviar correo de manera asíncrona mediante ThreadPoolExecutor controlado
+        # Enviar correo de manera asíncrona mediante ThreadPoolExecutor con cola acotada
         smtp_user = os.environ.get("MAIL_USERNAME")
         smtp_password = os.environ.get("MAIL_PASSWORD", "").replace(" ", "")
         
         if smtp_user and smtp_password:
-            mail_executor.submit(
-                _send_email_async,
-                smtp_user, smtp_password, email, name, message, source, company, service
-            )
+            if _mail_queue_sem.acquire(blocking=False):
+                try:
+                    mail_executor.submit(
+                        _send_email_async,
+                        smtp_user, smtp_password, email, name, message, source, company, service, True
+                    )
+                except Exception:
+                    _mail_queue_sem.release()
+                    app.logger.exception("No se pudo encolar el envío de correo asíncrono")
+            else:
+                app.logger.warning("Cola SMTP llena; el mensaje quedó respaldado en BD.")
         else:
             app.logger.warning("Credenciales SMTP no configuradas. El mensaje se guardó en BD pero no se envió correo.")
 
@@ -430,6 +555,25 @@ def send_message():
 # ---------------------------------------------------------------------------
 # Manejadores de error (respuestas genéricas, sin filtrar información interna)
 # ---------------------------------------------------------------------------
+@app.errorhandler(404)
+def not_found(_e):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Recurso no encontrado"}), 404
+    return (
+        "<!DOCTYPE html><html lang='es'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>404 — Página no encontrada | Abner Franco</title>"
+        "<style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#0a192f;"
+        "display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:24px;text-align:center}"
+        "h1{font-size:clamp(3rem,10vw,5rem);margin:0 0 .25em;font-weight:500}"
+        "p{opacity:.75;margin:0 0 1.75em;max-width:420px;line-height:1.5}"
+        "a{background:#455CE9;color:#fff;text-decoration:none;padding:12px 28px;border-radius:99px;font-weight:500}</style>"
+        "</head><body><h1>404</h1><p>La página o recurso que buscas no existe o fue movido.</p>"
+        "<a href='/'>Volver al inicio</a></body></html>",
+        404,
+    )
+
+
 @app.errorhandler(413)
 def too_large(_e):
     return jsonify({"error": "La petición es demasiado grande"}), 413

@@ -8,6 +8,25 @@ const selectAll = (e) => document.querySelectorAll(e);
 //const container = select('.site-main');
 
 let loaderFallbackTimer = null;
+let stickyCursorTween = null;
+let timeZoneInterval = null;
+let scrollLettersCleanups = [];
+let scrollTriggerRefreshBound = false;
+
+function cleanupPageRuntime() {
+  if (stickyCursorTween) {
+    stickyCursorTween.kill();
+    stickyCursorTween = null;
+  }
+  if (timeZoneInterval) {
+    clearInterval(timeZoneInterval);
+    timeZoneInterval = null;
+  }
+  while (scrollLettersCleanups.length) {
+    const fn = scrollLettersCleanups.pop();
+    try { fn(); } catch (e) {}
+  }
+}
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -64,7 +83,7 @@ function scheduleLoaderFallback(ms) {
   loaderFallbackTimer = setTimeout(dismissLoaderFallback, ms || 3500);
 }
 
-const PAGE_CSS_VERSION = '20261021';
+const PAGE_CSS_VERSION = '20261206';
 const PAGE_CSS_MAP = {
   home: '/assets/css/home.css?v=' + PAGE_CSS_VERSION,
   about: '/assets/css/about.css?v=' + PAGE_CSS_VERSION,
@@ -120,15 +139,19 @@ window.addEventListener('load', () => {
     scheduleLoaderFallback(2800);
   }
   try {
-    ['/assets/css/home.css?v=' + PAGE_CSS_VERSION, '/assets/css/about.css?v=' + PAGE_CSS_VERSION, '/assets/css/pages.css?v=' + PAGE_CSS_VERSION].forEach((href) => {
-      if (!document.querySelector('link[href="' + href + '"]')) {
-        const preload = document.createElement('link');
-        preload.rel = 'prefetch';
-        preload.as = 'style';
-        preload.href = href;
-        document.head.appendChild(preload);
-      }
-    });
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const isConstrainedNet = Boolean(conn && (conn.saveData || /2g/.test(conn.effectiveType || '')));
+    if (!isConstrainedNet) {
+      ['/assets/css/home.css?v=' + PAGE_CSS_VERSION, '/assets/css/about.css?v=' + PAGE_CSS_VERSION, '/assets/css/pages.css?v=' + PAGE_CSS_VERSION].forEach((href) => {
+        if (!document.querySelector('link[href="' + href + '"]')) {
+          const preload = document.createElement('link');
+          preload.rel = 'prefetch';
+          preload.as = 'style';
+          preload.href = href;
+          document.head.appendChild(preload);
+        }
+      });
+    }
   } catch (e) {}
 });
 
@@ -559,26 +582,28 @@ function initPageTransitions() {
     safeScrollCall('start');
   });
 
-  // scroll to the top of the page
+  // scroll to the top of the page & track SPA page view
   barba.hooks.afterEnter(() => {
     window.scrollTo(0, 0);
     try {
       initCookieViews();
     } catch (e) {}
+    try {
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', 'page_view', {
+          page_path: window.location.pathname + window.location.search,
+          page_title: document.title
+        });
+      }
+    } catch (e) {}
   });
 
-  if ($(window).width() > 540) { 
-    barba.hooks.leave(() => {
-      $(".btn-hamburger, .btn-menu").removeClass('active');
-      $("main").removeClass('nav-active');
-    }); 
-  }
-  
-
-  if (barba.headers && typeof barba.headers.set === 'function') {
-    barba.headers.set('Cache-Control', 'no-cache');
-    barba.headers.set('Pragma', 'no-cache');
-  }
+  // Cerrar menú lateral/hamburguesa siempre (tanto en PC como en móvil) al cambiar de página
+  barba.hooks.leave(() => {
+    $(".btn-hamburger, .btn-menu").removeClass('active').attr('aria-expanded', 'false');
+    $(".btn-menu .btn-click").attr('aria-expanded', 'false');
+    $("main").removeClass('nav-active');
+  });
 
   barba.init({
     sync: false,
@@ -602,6 +627,7 @@ function initPageTransitions() {
         initNextWord(data);
       },
       async beforeEnter(data) {
+        cleanupPageRuntime();
         ScrollTrigger.getAll().forEach(t => t.kill());
         safeScrollCall('destroy');
         if (data && data.next && data.next.namespace) {
@@ -662,7 +688,10 @@ function initPageTransitions() {
       scrollbar[0].remove();
     }
 
-    ScrollTrigger.addEventListener('refresh', () => safeScrollCall('update'));
+    if (!scrollTriggerRefreshBound) {
+      ScrollTrigger.addEventListener('refresh', () => safeScrollCall('update'));
+      scrollTriggerRefreshBound = true;
+    }
 
     ScrollTrigger.refresh();
   }  
@@ -714,82 +743,74 @@ function initScript() {
 * Window Inner Height Check
 */
 function initWindowInnerheight() {
-    
-  // https://css-tricks.com/the-trick-to-viewport-units-on-mobile/
-  $(document).ready(function(){
-    let vh = window.innerHeight * 0.01;
-    document.documentElement.style.setProperty('--vh', `${vh}px`);
-    $('.btn-hamburger').click(function(){
-      let vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty('--vh', `${vh}px`);
-    });
+  let vh = window.innerHeight * 0.01;
+  document.documentElement.style.setProperty('--vh', `${vh}px`);
+  $('.btn-hamburger').off('click.vhInit').on('click.vhInit', function(){
+    let nextVh = window.innerHeight * 0.01;
+    document.documentElement.style.setProperty('--vh', `${nextVh}px`);
   });
-
 }
 
 /**
 * Check touch device
 */
 function initCheckTouchDevice() {
-    
   function isTouchScreendevice() {
-    return 'ontouchstart' in window || navigator.maxTouchPoints;      
-  };
-  
-  if(isTouchScreendevice()){
-    $('main').addClass('touch');
-    $('main').removeClass('no-touch');
-  } else {
-    $('main').removeClass('touch');
-    $('main').addClass('no-touch');
+    return 'ontouchstart' in window || navigator.maxTouchPoints > 0;      
   }
-  $(window).resize(function() {
-    if(isTouchScreendevice()){
-       $('main').addClass('touch');
-       $('main').removeClass('no-touch');
+  
+  function syncTouchClass() {
+    if (isTouchScreendevice()) {
+      $('main').addClass('touch').removeClass('no-touch');
     } else {
-       $('main').removeClass('touch');
-       $('main').addClass('no-touch');
+      $('main').removeClass('touch').addClass('no-touch');
     }
-  });
+  }
 
+  syncTouchClass();
+  $(window).off('resize.touchInit').on('resize.touchInit', syncTouchClass);
 }
 
 /**
 * Hamburger Nav Open/Close
 */
 function initHamburgerNav() {
-    
-  // Open/close navigation when clicked .btn-hamburger
+  function setNavOpen(open) {
+    if (open) {
+      $(".btn-hamburger, .btn-menu").addClass('active').attr('aria-expanded', 'true');
+      $(".btn-menu .btn-click").attr('aria-expanded', 'true');
+      $("main").addClass('nav-active');
+      safeScrollCall('stop');
+    } else {
+      $(".btn-hamburger, .btn-menu").removeClass('active').attr('aria-expanded', 'false');
+      $(".btn-menu .btn-click").attr('aria-expanded', 'false');
+      $("main").removeClass('nav-active');
+      safeScrollCall('start');
+    }
+  }
 
-  $(document).ready(function(){
-    $(".btn-hamburger, .btn-menu").click(function(){
-      if ($(".btn-hamburger, .btn-menu").hasClass('active')) {
-          $(".btn-hamburger, .btn-menu").removeClass('active');
-          $("main").removeClass('nav-active');
-          scroll.start();
-      } else {
-          $(".btn-hamburger, .btn-menu").addClass('active');
-          $("main").addClass('nav-active');
-          scroll.stop();
+  $(".btn-hamburger, .btn-menu").off('click.navInit keydown.navInit')
+    .on('click.navInit', function() {
+      setNavOpen(!$("main").hasClass('nav-active'));
+    })
+    .on('keydown.navInit', function(e) {
+      if (e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32) {
+        e.preventDefault();
+        setNavOpen(!$("main").hasClass('nav-active'));
       }
     });
-    $('.fixed-nav-back').click(function(){
-      $(".btn-hamburger, .btn-menu").removeClass('active');
-      $("main").removeClass('nav-active');
-      scroll.start();
-    });
-  });
-  $(document).keydown(function(e){
-    if(e.keyCode == 27) {
-      if ($('main').hasClass('nav-active')) {
-          $(".btn-hamburger, .btn-menu").removeClass('active');
-          $("main").removeClass('nav-active');
-          scroll.start();
-      } 
-    }
+
+  $('.fixed-nav-back').off('click.navInit').on('click.navInit', function() {
+    setNavOpen(false);
   });
 
+  $(document).off('keydown.navInit').on('keydown.navInit', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      if ($('main').hasClass('nav-active')) {
+        setNavOpen(false);
+      }
+    }
+  });
 }
 
 /**
@@ -889,115 +910,117 @@ function initMagneticButtons() {
 * Sticky Cursor with Delay
 */
 function initStickyCursorWithDelay() {
-    
-  // Sticky Cursor with delay
-  // https://greensock.com/forums/topic/21161-animated-mouse-cursor/
-  var cursorImage = $(".mouse-pos-list-image")
-  var cursorBtn = $(".mouse-pos-list-btn");
-  var cursorSpan = $(".mouse-pos-list-span");
+  if (stickyCursorTween) {
+    stickyCursorTween.kill();
+    stickyCursorTween = null;
+  }
+  $(document).off("mousemove.stickyCursor");
 
-  var posXImage = 0
-  var posYImage = 0
-  var posXBtn = 0
-  var posYBtn = 0
-  var posXSpan = 0
-  var posYSpan = 0
-  var mouseX = 0
-  var mouseY = 0
-
-  if(document.querySelector(".mouse-pos-list-image, .mouse-pos-list-btn, .mouse-post-list-span")) {
-  gsap.to({}, 0.0083333333, {
-    repeat: -1,
-    onRepeat: function() {
-
-      if(document.querySelector(".mouse-pos-list-image")) {
-        posXImage += (mouseX - posXImage) / 12;
-        posYImage += (mouseY - posYImage) / 12;
-        gsap.set(cursorImage, {
-          css: {
-          left: posXImage,
-          top: posYImage
-          }
-        });
-      }
-      if(document.querySelector(".mouse-pos-list-btn")) {
-        posXBtn += (mouseX - posXBtn) / 7;
-        posYBtn += (mouseY - posYBtn) / 7;
-        gsap.set(cursorBtn, {
-          css: {
-          left: posXBtn,
-          top: posYBtn
-          }
-        });
-      }
-      if(document.querySelector(".mouse-pos-list-span")) {
-        posXSpan += (mouseX - posXSpan) / 6;
-        posYSpan += (mouseY - posYSpan) / 6;   
-        gsap.set(cursorSpan, {
-          css: {
-          left: posXSpan,
-          top: posYSpan
-          }
-        });
-      }
-    }
-  });
+  // En dispositivos táctiles o pantallas pequeñas no gastar CPU/batería en cursor flotante
+  const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  if (isCoarsePointer || window.innerWidth <= 540 || prefersReducedMotion()) {
+    return;
   }
 
-  $(document).on("mousemove", function(e) {
+  // Solo activar ticker si la página actual realmente tiene contenedores que disparan el cursor flotante
+  const hasInteractiveTargets = Boolean(
+    document.querySelector('.mouse-pos-list-image-wrap, .single-tile-wrap, .mouse-pos-list-archive, .next-case-btn')
+  );
+  if (!hasInteractiveTargets) {
+    return;
+  }
+
+  var cursorImageEl = document.querySelector(".mouse-pos-list-image");
+  var cursorBtnEl = document.querySelector(".mouse-pos-list-btn");
+  var cursorSpanEl = document.querySelector(".mouse-pos-list-span");
+
+  var posXImage = 0, posYImage = 0;
+  var posXBtn = 0, posYBtn = 0;
+  var posXSpan = 0, posYSpan = 0;
+  var mouseX = 0, mouseY = 0;
+
+  if (cursorImageEl || cursorBtnEl || cursorSpanEl) {
+    stickyCursorTween = gsap.to({}, {
+      duration: 0.016,
+      repeat: -1,
+      onRepeat: function() {
+        if (cursorImageEl) {
+          posXImage += (mouseX - posXImage) / 10;
+          posYImage += (mouseY - posYImage) / 10;
+          gsap.set(cursorImageEl, { left: posXImage, top: posYImage });
+        }
+        if (cursorBtnEl) {
+          posXBtn += (mouseX - posXBtn) / 6;
+          posYBtn += (mouseY - posYBtn) / 6;
+          gsap.set(cursorBtnEl, { left: posXBtn, top: posYBtn });
+        }
+        if (cursorSpanEl) {
+          posXSpan += (mouseX - posXSpan) / 5;
+          posYSpan += (mouseY - posYSpan) / 5;
+          gsap.set(cursorSpanEl, { left: posXSpan, top: posYSpan });
+        }
+      }
+    });
+  }
+
+  $(document).on("mousemove.stickyCursor", function(e) {
     mouseX = e.clientX;
     mouseY = e.clientY;
   });
 
-  // Animated Section Assortiment Single Floating Image
-  // Source: http://jsfiddle.net/639Jj/1/ 
-
-  $('.mouse-pos-list-image-wrap a').on('mouseenter', function() {
-    $('.mouse-pos-list-image, .mouse-pos-list-btn, .mouse-pos-list-span, .mouse-pos-list-span-big').addClass('active');
-  });
-  $('.mouse-pos-list-image-wrap a').on('mouseleave', function() {
-    $('.mouse-pos-list-image, .mouse-pos-list-btn, .mouse-pos-list-span, .mouse-pos-list-span-big').removeClass('active');
-  });
-  $('.single-tile-wrap a, .mouse-pos-list-archive a, .next-case-btn').on('mouseenter', function() {
-    $('.mouse-pos-list-btn, .mouse-pos-list-span').addClass('active-big');
-  });
-  $('.single-tile-wrap a, .mouse-pos-list-archive a, .next-case-btn').on('mouseleave', function() {
-    $('.mouse-pos-list-btn, .mouse-pos-list-span').removeClass('active-big');
-  });
-  $('main').on('mousedown', function() {
-    $(".mouse-pos-list-btn, .mouse-pos-list-span").addClass('pressed');
-  });
-  $('main').on('mouseup', function() {
-    $(".mouse-pos-list-btn, .mouse-pos-list-span").removeClass('pressed');
-  });
-
-  $('.mouse-pos-list-image-wrap li.visible').on('mouseenter', function() {
-    
-    var $elements = $(".mouse-pos-list-image-wrap li.visible");
-    var index =  $elements.index($(this));
-    var count = $(".mouse-pos-list-image li.visible").length;
-    // var index =  $(this).index();
-    if($(".float-image-wrap")) {
-        gsap.to($(".float-image-wrap"), {
-          y: (index*100)/(count*-1) + "%",
-          duration: .6,
-          ease: Power2.easeInOut
-        });
-    }
-    $(".mouse-pos-list-image.active .mouse-pos-list-image-bounce").addClass("active").delay(400).queue(function(next){
-        $(this).removeClass("active");
-        next();
+  $('.mouse-pos-list-image-wrap a').off('.stickyCursor')
+    .on('mouseenter.stickyCursor', function() {
+      // Precargar miniaturas diferidas del cursor flotante cuando el usuario interactúa en PC
+      document.querySelectorAll('.mouse-pos-list-image .lazy[data-bg]').forEach((el) => {
+        if (!el.style.backgroundImage) {
+          el.style.backgroundImage = 'url("' + el.getAttribute('data-bg') + '")';
+        }
+      });
+      $('.mouse-pos-list-image, .mouse-pos-list-btn, .mouse-pos-list-span, .mouse-pos-list-span-big').addClass('active');
+    })
+    .on('mouseleave.stickyCursor', function() {
+      $('.mouse-pos-list-image, .mouse-pos-list-btn, .mouse-pos-list-span, .mouse-pos-list-span-big').removeClass('active');
     });
 
+  $('.single-tile-wrap a, .mouse-pos-list-archive a, .next-case-btn').off('.stickyCursor')
+    .on('mouseenter.stickyCursor', function() {
+      $('.mouse-pos-list-btn, .mouse-pos-list-span').addClass('active-big');
+    })
+    .on('mouseleave.stickyCursor', function() {
+      $('.mouse-pos-list-btn, .mouse-pos-list-span').removeClass('active-big');
+    });
+
+  $('main').off('mousedown.stickyCursor mouseup.stickyCursor')
+    .on('mousedown.stickyCursor', function() {
+      $(".mouse-pos-list-btn, .mouse-pos-list-span").addClass('pressed');
+    })
+    .on('mouseup.stickyCursor', function() {
+      $(".mouse-pos-list-btn, .mouse-pos-list-span").removeClass('pressed');
+    });
+
+  $('.mouse-pos-list-image-wrap li.visible').off('mouseenter.stickyCursor').on('mouseenter.stickyCursor', function() {
+    var $elements = $(".mouse-pos-list-image-wrap li.visible");
+    var index = $elements.index($(this));
+    var count = $(".mouse-pos-list-image li.visible").length;
+    if ($(".float-image-wrap").length && count > 0) {
+      gsap.to($(".float-image-wrap"), {
+        y: (index * 100) / (count * -1) + "%",
+        duration: .6,
+        ease: Power2.easeInOut
+      });
+    }
+    $(".mouse-pos-list-image.active .mouse-pos-list-image-bounce").addClass("active").delay(400).queue(function(next){
+      $(this).removeClass("active");
+      next();
+    });
   });
 
-  $('.archive-work-grid li').on('mouseenter', function() {
+  $('.archive-work-grid li').off('mouseenter.stickyCursor').on('mouseenter.stickyCursor', function() {
     $(".mouse-pos-list-btn").addClass("hover").delay(100).queue(function(next){
       $(this).removeClass("hover");
       next();
     });
   });
-
 }
 
 /**
@@ -1108,7 +1131,7 @@ function initVisualFilter() {
       } else {
           $('.grid-row .btn-normal').removeClass('active');
           $('.grid-row .btn-normal').addClass('not-active');
-          Cookies.set("view", "rows", { expires: 14 });
+          Cookies.set("view", "rows", { expires: 14, sameSite: 'Lax', secure: window.location.protocol === 'https:' });
           $(this).addClass('active');
           $(this).removeClass('not-active');
           setTimeout(function() {
@@ -1122,7 +1145,7 @@ function initVisualFilter() {
       } else {
           $('.grid-row .btn-normal').removeClass('active');
           $('.grid-row .btn-normal').addClass('not-active');
-          Cookies.set("view", "columns", { expires: 14 });
+          Cookies.set("view", "columns", { expires: 14, sameSite: 'Lax', secure: window.location.protocol === 'https:' });
           $(this).addClass('active');
           $(this).removeClass('not-active');
           setTimeout(function() {
@@ -1141,14 +1164,12 @@ function initVisualFilter() {
 * Cookie Views
 */
 function initCookieViews() {
-  // Set cookie for columns/rows view
-  // https://www.youtube.com/watch?v=rfwiyBoVwdQ&ab_channel=TimothyRicks
   if (Cookies.get("view") == "columns") {
     $('.grid-row .rows-btn').removeClass('active');
     $('.grid-row .columns-btn').addClass('active');
     $('#work .grid-rows-part').removeClass('visible');
     $('#work .grid-columns-part').addClass('visible');
-    scroll.update();
+    safeScrollCall('update');
     ScrollTrigger.refresh();
   }
 }
@@ -1176,36 +1197,37 @@ function initScrolltriggerNav() {
 * Scrolltrigger Scroll Letters Home
 */
 function initScrollLetters() {
-  // Scrolling Letters Both Direction
-  // https://codepen.io/GreenSock/pen/rNjvgjo
-  // Fixed example with resizing
-  // https://codepen.io/GreenSock/pen/QWqoKBv?editors=0010
-
+  if (!document.querySelector(".big-name .name-wrap, .rollingText02")) {
+    return;
+  }
   let direction = 1; // 1 = forward, -1 = backward scroll
 
   const roll1 = roll(".big-name .name-wrap", {duration: 18}),
-        roll2 = roll(".rollingText02", {duration: 10}, true),
-        scroll = ScrollTrigger.create({
-          trigger: document.querySelector('[data-scroll-container]'),
-          onUpdate(self) {
-            if (self.direction !== direction) {
-              direction *= -1;
-              gsap.to([roll1, roll2], {timeScale: direction, overwrite: true});
-            }
-          }
-        });
+        roll2 = roll(".rollingText02", {duration: 10}, true);
+  const activeRolls = [roll1, roll2].filter(Boolean);
+  if (activeRolls.length > 0) {
+    ScrollTrigger.create({
+      trigger: document.querySelector('[data-scroll-container]'),
+      onUpdate(self) {
+        if (self.direction !== direction) {
+          direction *= -1;
+          gsap.to(activeRolls, {timeScale: direction, overwrite: true});
+        }
+      }
+    });
+  }
 
-  // helper function that clones the targets, places them next to the original, then animates the xPercent in a loop to make it appear to roll across the screen in a seamless loop.
   function roll(targets, vars, reverse) {
+    const elements = gsap.utils.toArray(targets);
+    if (!elements.length) return null;
     vars = vars || {};
     vars.ease || (vars.ease = "none");
     const tl = gsap.timeline({
             repeat: -1,
             onReverseComplete() { 
-              this.totalTime(this.rawTime() + this.duration() * 10); // otherwise when the playhead gets back to the beginning, it'd stop. So push the playhead forward 10 iterations (it could be any number)
+              this.totalTime(this.rawTime() + this.duration() * 10);
             }
           }), 
-          elements = gsap.utils.toArray(targets),
           clones = elements.map(el => {
             let clone = el.cloneNode(true);
             clone.setAttribute("aria-hidden", "true");
@@ -1219,15 +1241,19 @@ function initScrollLetters() {
           positionClones = () => elements.forEach((el, i) => gsap.set(clones[i], {position: "absolute", overwrite: false, top: el.offsetTop, left: el.offsetLeft + (reverse ? -el.offsetWidth : el.offsetWidth)}));
     positionClones();
     elements.forEach((el, i) => tl.to([el, clones[i]], {xPercent: reverse ? 100 : -100, ...vars}, 0));
-    window.addEventListener("resize", () => {
-      let time = tl.totalTime(); // record the current time
-      tl.totalTime(0); // rewind and clear out the timeline
-      positionClones(); // reposition
-      tl.totalTime(time); // jump back to the proper time
+    const onResize = () => {
+      let time = tl.totalTime();
+      tl.totalTime(0);
+      positionClones();
+      tl.totalTime(time);
+    };
+    window.addEventListener("resize", onResize);
+    scrollLettersCleanups.push(() => {
+      window.removeEventListener("resize", onResize);
+      tl.kill();
     });
     return tl;
   }
-
 }
 
 
@@ -1245,10 +1271,10 @@ function initTricksWords() {
   // Find all text with .tricks class and break each letter into a span
   var spanWord = document.getElementsByClassName("span-lines");
   for (var i = 0; i < spanWord.length; i++) {
-
-  var wordWrap = spanWord.item(i);
-  wordWrap.innerHTML = wordWrap.innerHTML.replace(/(^|<\/?[^>]+>|\s+)([^\s<]+)/g, '$1<span class="span-line"><span class="span-line-inner">$2</span></span>');
-
+    var wordWrap = spanWord.item(i);
+    if (wordWrap.dataset.tricksProcessed === "1") continue;
+    wordWrap.innerHTML = wordWrap.innerHTML.replace(/(^|<\/?[^>]+>|\s+)([^\s<]+)/g, '$1<span class="span-line"><span class="span-line-inner">$2</span></span>');
+    wordWrap.dataset.tricksProcessed = "1";
   }
 
 }
@@ -1375,38 +1401,29 @@ function initContactForm() {
 * Footer Time Zone
 */
 function initTimeZone() {
-    
+   if (timeZoneInterval) {
+     clearInterval(timeZoneInterval);
+     timeZoneInterval = null;
+   }
    if(document.querySelector("#timeSpan")) {
-   // Time zone
-   // https://stackoverflow.com/questions/39418405/making-a-live-clock-in-javascript/67149791#67149791
-   // https://stackoverflow.com/questions/8207655/get-time-of-specific-timezone
-   // https://stackoverflow.com/questions/63572780/how-to-update-intl-datetimeformat-with-new-date
+     const timeSpan = document.querySelector("#timeSpan");
+     const optionsTime = {
+        timeZone: 'America/El_Salvador',
+        timeZoneName: 'short',
+        hour: '2-digit',
+        hour12: true,
+        minute: 'numeric',
+     };
 
-   const timeSpan = document.querySelector("#timeSpan");
+     const formatter = new Intl.DateTimeFormat([], optionsTime);
+     updateTime();
+     timeZoneInterval = setInterval(updateTime, 15000);
 
-   const optionsTime = {
-      timeZone: 'America/El_Salvador',
-      timeZoneName: 'short',
-      // year: 'numeric',
-      // month: 'numeric',
-      // day: 'numeric',
-      hour: '2-digit',
-      hour12: true,
-      minute: 'numeric',
-      // second: 'numeric',
-   };
-
-   const formatter = new Intl.DateTimeFormat([], optionsTime);
-   updateTime();
-   setInterval(updateTime, 1000);
-
-   function updateTime() {
-         const dateTime = new Date();
-         const formattedDateTime = formatter.format(dateTime);
-         timeSpan.textContent = formattedDateTime;
+     function updateTime() {
+       const dateTime = new Date();
+       timeSpan.textContent = formatter.format(dateTime);
+     }
    }
-   }
-
 }
 
 /**
@@ -1736,6 +1753,7 @@ function initTermsModal() {
     lastFocusedElement = document.activeElement;
     termsModal.classList.add('active');
     termsModal.setAttribute('aria-hidden', 'false');
+    safeScrollCall('stop');
     setTimeout(() => closeTerms.focus(), 50);
   }
 
@@ -1743,11 +1761,24 @@ function initTermsModal() {
     if (!termsModal.classList.contains('active')) return;
     termsModal.classList.remove('active');
     termsModal.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('main.nav-active')) {
+      safeScrollCall('start');
+    }
     if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
       lastFocusedElement.focus();
     } else {
       termsLink.focus();
     }
+  }
+
+  const modalBody = termsModal.querySelector('.modal-body');
+  if (modalBody) {
+    modalBody.addEventListener('wheel', (e) => {
+      e.stopPropagation();
+    }, { passive: true });
+    modalBody.addEventListener('touchmove', (e) => {
+      e.stopPropagation();
+    }, { passive: true });
   }
 
   termsLink.addEventListener('click', openModal);
