@@ -33,6 +33,13 @@ function prefersReducedMotion() {
 }
 
 function safeScrollCall(method) {
+  if (method === 'stop') {
+    document.documentElement.style.overflow = 'hidden';
+    if (document.body) document.body.style.overflow = 'hidden';
+  } else if (method === 'start') {
+    document.documentElement.style.overflow = '';
+    if (document.body) document.body.style.overflow = '';
+  }
   if (scroll && typeof scroll[method] === 'function') {
     try {
       scroll[method]();
@@ -141,23 +148,30 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('load', () => {
   if (loaderFallbackTimer !== null) {
-    scheduleLoaderFallback(2800);
+    scheduleLoaderFallback(1200);
   }
-  try {
-    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    const isConstrainedNet = Boolean(conn && (conn.saveData || /2g/.test(conn.effectiveType || '')));
-    if (!isConstrainedNet) {
-      ['/assets/css/home.css?v=' + PAGE_CSS_VERSION, '/assets/css/about.css?v=' + PAGE_CSS_VERSION, '/assets/css/pages.css?v=' + PAGE_CSS_VERSION].forEach((href) => {
-        if (!document.querySelector('link[href="' + href + '"]')) {
-          const preload = document.createElement('link');
-          preload.rel = 'prefetch';
-          preload.as = 'style';
-          preload.href = href;
-          document.head.appendChild(preload);
-        }
-      });
-    }
-  } catch (e) {}
+  const runIdlePrefetch = () => {
+    try {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      const isConstrainedNet = Boolean(conn && (conn.saveData || /2g/.test(conn.effectiveType || '')));
+      if (!isConstrainedNet) {
+        ['/assets/css/home.css?v=' + PAGE_CSS_VERSION, '/assets/css/about.css?v=' + PAGE_CSS_VERSION, '/assets/css/pages.css?v=' + PAGE_CSS_VERSION].forEach((href) => {
+          if (!document.querySelector('link[href="' + href + '"]')) {
+            const preload = document.createElement('link');
+            preload.rel = 'prefetch';
+            preload.as = 'style';
+            preload.href = href;
+            document.head.appendChild(preload);
+          }
+        });
+      }
+    } catch (e) {}
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(runIdlePrefetch, { timeout: 3500 });
+  } else {
+    setTimeout(runIdlePrefetch, 2500);
+  }
 });
 
 try {
@@ -167,14 +181,14 @@ try {
   dismissLoaderFallback();
 }
 
-// Animation - First Page Load
-function initLoaderHome() { 
+// Animation - First Page Load (Home: rápida y sin bloqueo prolongado)
+function initLoaderHome() {
   if (prefersReducedMotion()) {
     dismissLoaderFallback();
     return;
   }
 
-  scheduleLoaderFallback(3600);
+  scheduleLoaderFallback(1200);
 
   var tl = gsap.timeline({
     onComplete: function() {
@@ -185,145 +199,44 @@ function initLoaderHome() {
     }
   });
 
-	tl.set(".loading-screen", { 
-		top: "0",
-	});	
+  tl.set(".loading-screen", { top: "0" });
+  tl.set(".loading-words", { opacity: 0 });
+  tl.set(".loading-screen .rounded-div-wrap.bottom", { height: "4vh" });
+  tl.set("main .once-in", { y: 20, opacity: 0 });
 
-  if ($(window).width() > 540) { 
-    tl.set("main .once-in", {
-      y: "50vh"
-    });
-  } else {
-    tl.set("main .once-in", {
-      y: "10vh"
-    });
-  }
-
-  tl.set(".loading-words", { 
-		opacity: 0,
-    y: -50
-	});
-
-  tl.set(".loading-words .active", { 
-		display: "none",
-	});
-
-  tl.set(".loading-words .home-active, .loading-words .home-active-last", { 
-		display: "block",
-    opacity: 0
-	});
-
-  tl.set(".loading-words .home-active-first", { 
-		opacity: 1,
-	});
-
-  if ($(window).width() > 540) { 
-    tl.set(".loading-screen .rounded-div-wrap.bottom", { 
-      height: "10vh",
-    });	
-  } else {
-    tl.set(".loading-screen .rounded-div-wrap.bottom", { 
-      height: "5vh",
-    });	
-  }
-
-  tl.set("html", { 
-		cursor: "wait"
-	});
-
-  tl.call(function() {
-    safeScrollCall('stop');
-  });
-
-  tl.to(".loading-words", {
-		duration: .8,
-		opacity: 1,
-    y: -50,
-    ease: "Power4.easeOut",
-    delay: .5
-	});
-
-  if (document.querySelectorAll(".loading-words .home-active").length > 0) {
-    tl.to(".loading-words .home-active", {
-      duration: .01,
-      opacity: 1,
-      stagger: .15,
-      ease: "none",
-      onStart: homeActive
-    },"=-.4");
-  }
-
-  function homeActive() {
-    if (document.querySelectorAll(".loading-words .home-active").length > 0) {
-      gsap.to(".loading-words .home-active", {
-        duration: .01,
-        opacity: 0,
-        stagger: .15,
-        ease: "none",
-        delay: .15
-      });
-    }
-  }
-
-  tl.to(".loading-words .home-active-last", {
-		duration: .01,
-		opacity: 1,
-    delay: .15
-  });
-  
-	tl.to(".loading-screen", {
-		duration: .8,
-		top: "-100%",
-		ease: "Power4.easeInOut",
-    delay: .2
+  tl.to(".loading-screen", {
+    duration: 0.36,
+    top: "-100%",
+    ease: "power3.inOut",
+    delay: 0.04
   });
 
   tl.to(".loading-screen .rounded-div-wrap.bottom", {
-		duration: 1,
-		height: "0vh",
-		ease: "Power4.easeInOut"
-	},"=-.8");
+    duration: 0.36,
+    height: "0vh",
+    ease: "power3.inOut"
+  }, "<");
 
-  tl.to(".loading-words", {
-		duration: .3,
-		opacity: 0,
-    ease: "linear"
-	},"=-.8");
-
-	tl.set(".loading-screen", { 
-		top: "calc(-100%)" 
-	});	
-
-  tl.set(".loading-screen .rounded-div-wrap.bottom", { 
-		height: "0vh"
-	});	
+  tl.set(".loading-screen", { top: "calc(-100%)" });
 
   tl.to("main .once-in", {
-		duration: 1.5,
-    y: "0vh",
-    stagger: .07,
-		ease: "Expo.easeOut",
-    clearProps: true
-	},"=-.8");
-
-  tl.set("html", { 
-		cursor: "auto"
-	},"=-1.2");
-
-  tl.call(function() {
-    safeScrollCall('start');
-  });
-  
+    duration: 0.5,
+    y: 0,
+    opacity: 1,
+    stagger: 0.03,
+    ease: "power3.out",
+    clearProps: "transform,opacity"
+  }, "-=0.22");
 }
 
-// Animation - First Page Load
-function initLoader() { 
+// Animation - First Page Load (Subpages: ágil y fluida)
+function initLoader() {
   if (prefersReducedMotion()) {
     dismissLoaderFallback();
     return;
   }
 
-  scheduleLoaderFallback(3200);
+  scheduleLoaderFallback(1200);
 
   var tl = gsap.timeline({
     onComplete: function() {
@@ -334,91 +247,34 @@ function initLoader() {
     }
   });
 
-	tl.set(".loading-screen", { 
-		top: "0",
-	});	
+  tl.set(".loading-screen", { top: "0" });
+  tl.set(".loading-words", { opacity: 0 });
+  tl.set(".loading-screen .rounded-div-wrap.bottom", { height: "4vh" });
+  tl.set("main .once-in", { y: 18, opacity: 0 });
 
-  if ($(window).width() > 540) { 
-    tl.set("main .once-in", {
-      y: "50vh"
-    });
-  } else {
-    tl.set("main .once-in", {
-      y: "10vh"
-    });
-  }
-
-  tl.set(".loading-words", { 
-		opacity: 1,
-    y: -50
-	});
-
-  tl.set(".loading-words .home-active, .loading-words .home-active-last", {
-    display: "none",
-    opacity: 0
-  });
-
-  tl.set(".loading-words .active", {
-    display: "block"
-  });
-
-  if ($(window).width() > 540) { 
-    tl.set(".loading-screen .rounded-div-wrap.bottom", { 
-      height: "10vh",
-    });	
-  } else {
-    tl.set(".loading-screen .rounded-div-wrap.bottom", { 
-      height: "5vh",
-    });	
-  }
-
-  tl.set("html", { 
-		cursor: "wait"
-	});
-  
-	tl.to(".loading-screen", {
-		duration: .8,
-		top: "-100%",
-		ease: "Power4.easeInOut",
-    delay: .5
+  tl.to(".loading-screen", {
+    duration: 0.34,
+    top: "-100%",
+    ease: "power3.inOut",
+    delay: 0.03
   });
 
   tl.to(".loading-screen .rounded-div-wrap.bottom", {
-		duration: 1,
-		height: "0vh",
-		ease: "Power4.easeInOut"
-	},"=-.8");
+    duration: 0.34,
+    height: "0vh",
+    ease: "power3.inOut"
+  }, "<");
 
-  tl.to(".loading-words", {
-		duration: .3,
-		opacity: 0,
-    ease: "linear",
-	},"=-.8");
-
-	tl.set(".loading-screen", { 
-		top: "calc(-100%)" 
-	});	
-
-  tl.set(".loading-screen .rounded-div-wrap.bottom", { 
-		height: "0vh"
-	});	
+  tl.set(".loading-screen", { top: "calc(-100%)" });
 
   tl.to("main .once-in", {
-		duration: 1,
-    y: "0vh",
-    stagger: .05,
-		ease: "Expo.easeOut",
-    clearProps: "true"
-	},"=-.8");
-
-  tl.set("html", { 
-		cursor: "auto",
-	},"=-.8");
-
-  tl.call(function() {
-    safeScrollCall('start');
-  });
-
+    duration: 0.45,
+    y: 0,
+    opacity: 1,
+    stagger: 0.025,
+    ease: "power3.out",
+    clearProps: "transform,opacity"
+  }, "-=0.2");
 }
 
 
@@ -428,107 +284,47 @@ function pageTransitionIn() {
     return;
   }
 
-  scheduleLoaderFallback(3500);
+  scheduleLoaderFallback(1400);
 
-	var tl = gsap.timeline();
+  var tl = gsap.timeline();
+  tl.set(".loading-screen", { top: "100%" });
+  tl.set(".loading-words", { opacity: 0, y: 0 });
+  tl.set(".loading-screen .rounded-div-wrap.bottom", { height: "5vh" });
 
-  tl.call(function() {
-    safeScrollCall('stop');
+  tl.to(".loading-screen", {
+    duration: 0.28,
+    top: "0%",
+    ease: "power3.in"
   });
 
-  tl.set(".loading-screen", { 
-		top: "100%" 
-	});	
+  tl.to(".loading-words", {
+    duration: 0.22,
+    opacity: 1,
+    y: -20,
+    ease: "power2.out"
+  }, "-=0.14");
 
-  tl.set(".loading-words", { 
-		opacity: 0,
-    y: 0
-	});
-
-  tl.set("html", { 
-		cursor: "wait"
-	});
-
-  if ($(window).width() > 540) { 
-    tl.set(".loading-screen .rounded-div-wrap.bottom", { 
-      height: "10vh",
-    });	
-  } else {
-    tl.set(".loading-screen .rounded-div-wrap.bottom", { 
-      height: "5vh",
-    });	
-  }
-
-	tl.to(".loading-screen", {
-		duration: .5,
-		top: "0%",
-		ease: "Power4.easeIn"
-	});
-
-  if ($(window).width() > 540) { 
-    tl.to(".loading-screen .rounded-div-wrap.top", {
-      duration: .4,
-      height: "10vh",
-      ease: "Power4.easeIn"
-    },"=-.5");
-  } else {
-    tl.to(".loading-screen .rounded-div-wrap.top", {
-      duration: .4,
-      height: "10vh",
-      ease: "Power4.easeIn"
-    },"=-.5");
-  }
+  tl.to(".loading-screen", {
+    duration: 0.38,
+    top: "-100%",
+    ease: "power3.inOut",
+    delay: 0.05
+  });
 
   tl.to(".loading-words", {
-		duration: .8,
-		opacity: 1,
-    y: -50,
-    ease: "Power4.easeOut",
-    delay: .05
-	});
-
-  tl.set(".loading-screen .rounded-div-wrap.top", {
-		height: "0vh"
-	});
-
-	tl.to(".loading-screen", {
-		duration: .8,
-		top: "-100%",
-		ease: "Power3.easeInOut"
-	},"=-.2");
-
-  tl.to(".loading-words", {
-		duration: .6,
-		opacity: 0,
+    duration: 0.2,
+    opacity: 0,
     ease: "linear"
-	},"=-.8");
+  }, "<");
 
   tl.to(".loading-screen .rounded-div-wrap.bottom", {
-		duration: .85,
-		height: "0vh",
-		ease: "Power3.easeInOut"
-	},"=-.6");
+    duration: 0.38,
+    height: "0vh",
+    ease: "power3.inOut"
+  }, "<");
 
-  tl.set("html", { 
-		cursor: "auto"
-	},"=-0.6");
-
-  tl.set(".loading-screen .rounded-div-wrap.bottom", {
-    height: "0vh"
-  });
-
-  tl.set(".loading-screen .rounded-div-wrap.top", {
-    height: "0vh"
-  });
-
-  tl.set(".loading-screen", { 
-		top: "calc(-100%)" 
-	});	
-
-  tl.set(".loading-words", {
-		opacity: 0,
-	});
-  
+  tl.set(".loading-screen", { top: "calc(-100%)" });
+  tl.set(".loading-words", { opacity: 0 });
 }
 
 
@@ -539,7 +335,7 @@ function pageTransitionOut() {
     return;
   }
 
-	var tl = gsap.timeline({
+  var tl = gsap.timeline({
     onComplete: function() {
       if (loaderFallbackTimer) {
         clearTimeout(loaderFallbackTimer);
@@ -548,29 +344,16 @@ function pageTransitionOut() {
     }
   });
 
-  if ($(window).width() > 540) { 
-    tl.set("main .once-in", {
-      y: "50vh",
-    });
-  } else {
-    tl.set("main .once-in", {
-      y: "20vh"
-    });
-  }
-  
-  tl.call(function() {
-    safeScrollCall('start');
-  });
-
+  tl.set("main .once-in", { y: 20, opacity: 0 });
   tl.to("main .once-in", {
-    duration: 1,
-    y: "0vh",
-    stagger: .05,
-    ease: "Expo.easeOut",
-    delay: .8,
-    clearProps: "true"
+    duration: 0.48,
+    y: 0,
+    opacity: 1,
+    stagger: 0.03,
+    ease: "power3.out",
+    delay: 0.16,
+    clearProps: "transform,opacity"
   });
-
 }
 
 function initPageTransitions() {
@@ -624,7 +407,7 @@ function initPageTransitions() {
       },
       async leave(data) {
         pageTransitionIn(data.current);
-        await delay(prefersReducedMotion() ? 50 : 495);
+        await delay(prefersReducedMotion() ? 50 : 280);
         data.current.container.remove();
       },
       async enter(data) {
@@ -662,42 +445,22 @@ function initPageTransitions() {
     const scrollContainer = container.querySelector('[data-scroll-container]');
     if (!scrollContainer) return;
 
-    scroll = new LocomotiveScroll({
-      el: scrollContainer,
-      smooth: !prefersReducedMotion(),
-    });
-
-    window.onresize = () => {
-      safeScrollCall('update');
+    // Scroll nativo acelerado por hardware (60/120Hz): evita secuestro de rueda del ratón y lag de matrix3d
+    scroll = {
+      scrollTo(target) {
+        if (target === 'top' || target === 0) {
+          window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        }
+      },
+      update() {},
+      start() {},
+      stop() {},
+      destroy() {},
+      on() {}
     };
 
-    scroll.on("scroll", () => ScrollTrigger.update());
-
-    ScrollTrigger.scrollerProxy('[data-scroll-container]', {
-      scrollTop(value) {
-        return arguments.length ? scroll.scrollTo(value, 0, 0) : (scroll.scroll && scroll.scroll.instance ? scroll.scroll.instance.scroll.y : window.scrollY);
-      },
-      getBoundingClientRect() {
-        return {top: 0, left: 0, width: window.innerWidth, height: window.innerHeight};
-      },
-      pinType: scrollContainer.style.transform ? "transform" : "fixed"
-    });
-
-    ScrollTrigger.defaults({
-      scroller: document.querySelector('[data-scroll-container]'),
-    });
-
-    const scrollbar = selectAll('.c-scrollbar');
-
-    if(scrollbar.length > 1) {
-      scrollbar[0].remove();
-    }
-
-    if (!scrollTriggerRefreshBound) {
-      ScrollTrigger.addEventListener('refresh', () => safeScrollCall('update'));
-      scrollTriggerRefreshBound = true;
-    }
-
+    document.documentElement.classList.remove('has-scroll-smooth', 'has-scroll-init', 'has-scroll-scrolling');
+    ScrollTrigger.defaults({ scroller: window });
     ScrollTrigger.refresh();
   }  
 }
@@ -1433,7 +1196,6 @@ function initPlayVideoInview() {
     let videoElem = videoDiv.querySelector('video')
 
     ScrollTrigger.create({
-      scroller: document.querySelector('[data-scroll-container]'),
       trigger: videoElem,
       start: '0% 120%',
       end: '100% -20%',

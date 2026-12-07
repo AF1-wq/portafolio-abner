@@ -34,6 +34,78 @@
 }
 
 /* ============================================================================
+   0. RENDIMIENTO GPU Y SCROLL NATIVO FLUIDO (elimina blur costoso y position:fixed)
+   ============================================================================ */
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  height: auto !important;
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+}
+
+main,
+main.main {
+  position: relative !important;
+  height: auto !important;
+  width: 100% !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+
+.main-wrap {
+  position: relative !important;
+  width: 100% !important;
+  will-change: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.btn,
+.btn-click,
+.btn-link,
+button,
+.button,
+.contact-header .form,
+.contact-glass-card,
+.work-filters .btn-normal .btn-click,
+.work-grid ul li a,
+.work-grid ul li a:hover,
+.about-awwwards .row,
+.fixed-nav {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+main.nav-active .fixed-nav {
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+.btn,
+.btn-click,
+.btn-link,
+button,
+.button {
+  transition: transform 0.22s var(--oneui-ease), background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease !important;
+}
+
+.home-header .big-name {
+  contain: layout style;
+}
+
+.home-header .big-name .name-wrap {
+  will-change: transform;
+}
+
+/* ============================================================================
    1. NAVEGACIÓN ONE UI (elimina sombras grises dobles heredadas en links)
    ============================================================================ */
 .nav-bar .btn,

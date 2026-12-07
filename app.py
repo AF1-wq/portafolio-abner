@@ -103,10 +103,12 @@ _ga_hosts = [
     "https://*.analytics.google.com",
     "https://stats.g.doubleclick.net",
     "https://www.google.com",
+    "https://cloudflareinsights.com",
+    "https://static.cloudflareinsights.com",
 ]
 csp = {
     'default-src': ["'self'"],
-    'script-src': ["'self'", "'unsafe-inline'", "https://www.googletagmanager.com"],
+    'script-src': ["'self'", "'unsafe-inline'", "https://www.googletagmanager.com", "https://static.cloudflareinsights.com"],
     'style-src': ["'self'", "'unsafe-inline'"],
     'font-src': ["'self'", "data:"],
     'img-src': ["'self'", "data:", "https:"],
