@@ -12,39 +12,36 @@
   --oneui-radius-md: 16px;
   --oneui-radius-pill: 999px;
 
-  /* Superficie porcelana clara y claymorfismo discreto (luz superior interna + cojín suave) */
+  /* Superficie porcelana clara y claymorfismo discreto (optimizado a 2 capas GPU ligeras) */
   --clay-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%);
   --clay-pill-bg: linear-gradient(180deg, #FFFFFF 0%, #F4F7FB 100%);
   --clay-border: 1px solid rgba(15, 23, 42, 0.065);
   --clay-shadow:
-    0 14px 34px -12px rgba(15, 23, 42, 0.07),
-    0 3px 10px -3px rgba(15, 23, 42, 0.035),
-    inset 0 2px 2px rgba(255, 255, 255, 0.98),
-    inset 0 -2px 5px rgba(15, 23, 42, 0.03);
+    0 12px 28px -10px rgba(15, 23, 42, 0.075),
+    inset 0 1.5px 1px #FFFFFF;
   --clay-shadow-hover:
-    0 20px 42px -14px rgba(15, 23, 42, 0.105),
-    0 6px 16px -4px rgba(69, 92, 233, 0.06),
-    inset 0 2px 2px #FFFFFF,
-    inset 0 -2px 6px rgba(69, 92, 233, 0.04);
+    0 18px 36px -12px rgba(15, 23, 42, 0.11),
+    inset 0 1.5px 1px #FFFFFF;
   --clay-pill-shadow:
-    0 6px 16px -6px rgba(15, 23, 42, 0.07),
-    inset 0 1.5px 1.5px #FFFFFF,
-    inset 0 -1.5px 3px rgba(15, 23, 42, 0.035);
-  --oneui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    0 5px 14px -5px rgba(15, 23, 42, 0.07),
+    inset 0 1.5px 1px #FFFFFF;
+  --oneui-ease: cubic-bezier(0.2, 0.85, 0.3, 1);
 }
 
 /* ============================================================================
-   0. RENDIMIENTO GPU Y SCROLL NATIVO FLUIDO (elimina blur costoso y position:fixed)
+   0. ROOT SCROLLER ÚNICO NATIVO (120Hz/144Hz) Y OPTIMIZACIÓN DE CAPAS GPU
    ============================================================================ */
 html {
-  scroll-behavior: smooth;
-}
-
-html,
-body {
   height: auto !important;
   overflow-x: clip !important;
   overflow-y: auto !important;
+  scroll-behavior: auto !important;
+}
+
+/* CRÍTICO: body NUNCA debe tener overflow-y: auto (evita doble scroller anidado y lag de rueda) */
+body {
+  height: auto !important;
+  overflow: visible !important;
 }
 
 main,
@@ -62,10 +59,22 @@ main.main {
   will-change: auto !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+.footer-rounded-div {
+  display: none !important;
+}
+
+/* Liberar memoria VRAM de GPU eliminando will-change permanentes en elementos estáticos */
+.btn,
+.btn-click,
+.btn-fill,
+.btn-text,
+.btn-text-inner,
+.about-image .flex-col:nth-child(1) p,
+.about-image .flex-col:nth-child(1) .arrow,
+.work-tiles ul li a .tile-image .overlay-image,
+.footer,
+.personal-image {
+  will-change: auto !important;
 }
 
 .btn,
@@ -89,12 +98,35 @@ main.nav-active .fixed-nav {
   -webkit-backdrop-filter: blur(12px) !important;
 }
 
-.btn,
+/* Micro-interacción táctil orgánica estilo One UI / Apple (respuesta inmediata, sin pesadez) */
+.btn {
+  transform: none !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+
 .btn-click,
-.btn-link,
 button,
 .button {
-  transition: transform 0.22s var(--oneui-ease), background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease !important;
+  transition:
+    transform 0.18s var(--oneui-ease),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.2s ease !important;
+}
+
+.btn-click:hover,
+button:hover,
+.button:hover {
+  transform: translateY(-2px) !important;
+}
+
+.btn-click:active,
+button:active,
+.button:active {
+  transform: scale(0.975) !important;
+  transition-duration: 0.08s !important;
 }
 
 .home-header .big-name {
@@ -294,19 +326,19 @@ section.about-image {
 }
 
 /* ============================================================================
-   3. ICONOS 3D DE QUÍMICA (sueltos, sin caja de cristal alrededor del icono)
+   3. ICONOS 3D DE QUÍMICA (RGBA nativo sin mix-blend-mode costoso en GPU)
    ============================================================================ */
 img.chem-icon {
   display: block;
   object-fit: contain;
-  mix-blend-mode: multiply;
+  mix-blend-mode: normal !important;
   background: transparent !important;
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   user-select: none;
   pointer-events: none;
-  transition: transform 0.45s var(--oneui-ease) !important;
+  transition: transform 0.3s var(--oneui-ease) !important;
 }
 
 img.chem-icon:hover {
@@ -578,16 +610,24 @@ main#work .small-work-grid ul.work-items li a.row:hover h4 span {
   color: #455CE9;
 }
 
-/* Vista previa flotante en desktop: squircle One UI limpio (solo cuando está activa) */
+/* Vista previa flotante en desktop: squircle One UI limpio acelerado con translate3d */
+.mouse-pos-list-image,
+.mouse-pos-list-btn,
+.mouse-pos-list-span {
+  transition: width 0.26s var(--oneui-ease), height 0.26s var(--oneui-ease), opacity 0.2s ease !important;
+}
+
 .mouse-pos-list-image {
   border-radius: var(--oneui-radius-xl) !important;
   overflow: hidden !important;
   box-shadow: none !important;
   border: none !important;
+  will-change: auto !important;
 }
 
 .mouse-pos-list-image.active {
-  box-shadow: 0 24px 52px -14px rgba(15, 23, 42, 0.22) !important;
+  will-change: transform;
+  box-shadow: 0 22px 48px -14px rgba(15, 23, 42, 0.20) !important;
   border: 1px solid rgba(255, 255, 255, 0.85) !important;
 }
 
